@@ -15,6 +15,7 @@ import {
   ReceiptIcon,
   SlidersIcon,
   TeamIcon,
+  MailIcon,
 } from '../icons';
 
 export interface NavItem {
@@ -34,7 +35,13 @@ export const landlordNav: NavItem[] = [
   { to: '/admin/readings', label: 'Meter readings', icon: GaugeIcon, permissions: ['readings.view'] },
   { to: '/admin/bills', label: 'Bills', icon: ReceiptIcon, permissions: ['invoices.view'] },
   { to: '/admin/payments', label: 'Payments', icon: CardIcon, permissions: ['payments.view'] },
-  { to: '/admin/settings/billing', label: 'Billing settings', icon: SlidersIcon, permissions: ['rates.view', 'billing.view', 'settings.billing'] },
+  { to: '/admin/messages', label: 'Messages', icon: MailIcon, permissions: ['invoices.view'] },
+  {
+    to: '/admin/settings/billing',
+    label: 'Billing settings',
+    icon: SlidersIcon,
+    permissions: ['rates.view', 'billing.view', 'settings.billing'],
+  },
   { to: '/admin/settings/whatsapp', label: 'WhatsApp', icon: BellIcon, permissions: ['whatsapp.manage'] },
   { to: '/admin/team', label: 'Team & roles', icon: TeamIcon, permissions: ['team.view'] },
 ];

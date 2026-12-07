@@ -29,6 +29,7 @@ import type {
   Wrapped,
   RebillResponse,
   SentResponse,
+  TenantMessage,
 } from '@rentflow/core';
 import { ApiError, query, type ApiClient } from './client';
 import { useApi } from './context';
@@ -341,6 +342,41 @@ function useAdminWrite<TInput, TResult = unknown>(
     onSuccess: () => void (includingMe ? qc.invalidateQueries({ queryKey: ['admin'] }) : refreshAdminData(qc)),
   });
 }
+
+/* ---------- Messages that didn't reach the tenant ---------- */
+
+/** Refetched now and then: a resend that fails again comes back to the list. */
+export function useFailedMessages(filters: { search?: string; channel?: string; page?: number } = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'messages', 'failed', filters],
+    queryFn: () => api.get<Paginated<TenantMessage>>(`/api/admin/messages/failed${query(filters)}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: 20_000,
+  });
+}
+
+/** One message with every try. */
+export function useMessage(id: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'messages', id],
+    queryFn: () => api.get<Wrapped<TenantMessage>>(`/api/admin/messages/${id}`).then((r) => r.data),
+    // While it's on its way, keep looking for the outcome.
+    refetchInterval: (q) => (q.state.data?.status === 'queued' ? 5_000 : false),
+  });
+}
+
+/** Resend a failed message to the tenant's current email or phone. */
+export const useResendMessage = () => useAdminWrite((api, id: number) => api.post<SentResponse>(`/api/admin/messages/${id}/resend`));
+
+export const useResendAllMessages = () => useAdminWrite((api, _: void) => api.post<SentResponse>('/api/admin/messages/failed/resend'));
+
+/** Take a failed message off the list without sending it… */
+export const useDismissMessage = () => useAdminWrite((api, id: number) => api.post(`/api/admin/messages/${id}/dismissal`));
+
+/** …and put it back. */
+export const useRestoreMessage = () => useAdminWrite((api, id: number) => api.delete(`/api/admin/messages/${id}/dismissal`));
 
 /* ---------- Properties, units, meters ---------- */
 

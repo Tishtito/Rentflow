@@ -18,6 +18,7 @@ import {
   PaymentHistoryList,
 } from '@rentflow/ui';
 import { RebillPanel, ResendBillPanel, VoidBillPanel } from '../panels/BillPanels';
+import { MessagePanel } from '../panels/MessagePanel';
 
 /** One bill (GET /api/admin/invoices/{id}) with the payments on its lease. */
 export function BillDetailPage() {
@@ -30,6 +31,7 @@ export function BillDetailPage() {
   const navigate = useNavigate();
   const [panel, setPanel] = useState<'resend' | 'void' | 'rebill' | null>(null);
   const [notice, setNotice] = useState<{ title: string; messages: MessagePlan[] } | null>(null);
+  const [messageId, setMessageId] = useState<number | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -143,6 +145,7 @@ export function BillDetailPage() {
               }}
             />
           )}
+          {messageId !== null && <MessagePanel key={messageId} id={messageId} onClose={() => setMessageId(null)} />}
           <Card title="Balance on this bill" id="balance">
             <span className={`num font-display text-[28px] font-bold ${owing ? 'text-warn-strong' : 'text-brand'}`}>
               {formatKES(bill.balance_remaining, { decimals: 2 })}
@@ -156,7 +159,7 @@ export function BillDetailPage() {
             </span>
           </Card>
           {(bill.deliveries ?? []).length > 0 ? (
-            <DeliveryList deliveries={bill.deliveries ?? []} title="Messages" />
+            <DeliveryList deliveries={bill.deliveries ?? []} title="Messages" onWhy={setMessageId} />
           ) : (
             <Card title="Messages">
               <span className="text-sm text-muted">Not sent yet.</span>

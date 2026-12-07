@@ -1,5 +1,6 @@
 export * from './types';
 export * from './format';
+export { failureHelp, type FailureHelp } from './messages';
 export { cn } from './cn';
 export { passwordScore, passwordScoreLabel } from './password';
 export {

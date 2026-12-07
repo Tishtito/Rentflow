@@ -159,6 +159,8 @@ Icons: `packages/ui/src/icons.tsx` (stroke SVGs, `currentColor`, aria-hidden).
   (previous page in the app, else `back` / the last breadcrumb link; `back={false}` hides it); portal pages via `PortalPage`.
 - Panels live in `apps/admin/src/panels` (property, unit + meters); API errors map onto fields with `fieldErrors()` /
   `formMessage()` (`apps/admin/src/errors.ts`). Writes refresh all admin queries (`useAdminWrite` in `packages/api`).
+- **Messages** (`/admin/messages`, `MessagesPage`): failed bills, receipts and invitations; resend (one / all), dismiss + undo. `panels/MessagePanel` = why it
+  failed (also "Why?" on the bill page): `failureHelp()` (`@rentflow/core`, Meta / SMTP code → plain words) + the provider's exact error + every try.
 - **Bills** (`/admin/bills`: search, filters in the URL, totals, PDF download via `downloadInvoicePdf` / `api.download`, resend and
   void panels in `apps/admin/src/panels/BillPanels.tsx`; bill page shows Messages and void details).
 - **Tenant portal after login:** home (`AmountDueCard` per home, latest `TenantBillCard` + PDF, recent payments), `/bills`,

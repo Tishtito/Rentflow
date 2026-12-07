@@ -416,6 +416,53 @@ export interface NotificationDelivery {
   created_at?: ISODateTime;
 }
 
+/** Why a message failed: who refused it, their error code and their words. */
+export interface MessageFailure {
+  source: 'whatsapp' | 'email' | 'rentflow';
+  code: string | null;
+  message: string;
+}
+
+/** One try at sending a message. */
+export interface MessageTry {
+  id: number;
+  status: 'sent' | 'failed';
+  recipient: string;
+  source: MessageFailure['source'] | null;
+  code: string | null;
+  http_status: number | null;
+  message: string | null;
+  /** The other service's extra fields (WhatsApp: type, subcode, details, trace_id…). */
+  details: Record<string, string>;
+  created_at: ISODateTime;
+}
+
+/** GET /api/admin/messages/failed and /messages/{id}: a bill, receipt or invitation sent to a tenant. */
+export interface TenantMessage {
+  id: number;
+  type: 'bill_issued' | 'bill_resent' | 'payment_receipt' | 'tenant_invitation';
+  channel: Channel;
+  recipient: string;
+  /** Where a resend would go: the tenant's contact now. */
+  send_to: string | null;
+  status: DeliveryStatus;
+  tenant: { id: number; full_name: string } | null;
+  unit_number: string | null;
+  property_name: string | null;
+  /** Bill or receipt number. */
+  reference: string | null;
+  invoice_id: number | null;
+  failure: MessageFailure | null;
+  /** Why it can't be resent and what to fix first. */
+  blocked: { reason: 'status' | 'void' | 'invitation' | 'whatsapp' | 'contact'; message: string } | null;
+  attempts: number;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+  dismissed_at: ISODateTime | null;
+  /** Every try, newest first; only on messages/{id}. */
+  tries?: MessageTry[];
+}
+
 export interface StatementLine {
   date: ISODate;
   label: string; // "INV-…0123" or "M-Pesa SIK2…"
