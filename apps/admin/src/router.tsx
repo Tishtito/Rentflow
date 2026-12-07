@@ -4,6 +4,7 @@ import { ComingSoon, LoadingState } from '@rentflow/ui';
 import { AdminLayout } from './AdminLayout';
 import { BillDetailPage } from './pages/BillDetailPage';
 import { BillsPage } from './pages/BillsPage';
+import { MessagesPage } from './pages/MessagesPage';
 import { MeterSetupPage } from './pages/MeterSetupPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PropertiesPage } from './pages/PropertiesPage';
@@ -35,7 +36,11 @@ function AdminHome() {
   const user = useAdminUser().data;
   if (user && !can(user, 'dashboard.view')) {
     const to = homeFor(user);
-    return to === '/admin' ? <ComingSoon title="Nothing to show yet" description="Your roles don't include any admin sections. Ask the account owner." /> : <Navigate to={to} replace />;
+    return to === '/admin' ? (
+      <ComingSoon title="Nothing to show yet" description="Your roles don't include any admin sections. Ask the account owner." />
+    ) : (
+      <Navigate to={to} replace />
+    );
   }
   return <DashboardPage />;
 }
@@ -68,6 +73,7 @@ export const router = createBrowserRouter([
       { path: 'bills', element: <BillsPage /> },
       { path: 'bills/:invoiceId', element: <BillDetailPage /> },
       { path: 'payments', element: <PaymentsPage /> },
+      { path: 'messages', element: <MessagesPage /> },
       { path: 'settings/billing', element: <BillingSettingsPage /> },
       { path: 'settings/whatsapp', element: <WhatsAppSettingsPage /> },
       { path: 'team', element: <TeamPage /> },

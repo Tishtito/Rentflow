@@ -57,8 +57,8 @@ export function MessagesNotice({
     <Notice tone={skipped ? 'warn' : 'success'} title={title} className={className}>
       {messages.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-          {messages.map((m) => (
-            <li key={m.channel}>
+          {messages.map((m, i) => (
+            <li key={i}>
               {m.sending ? (
                 <>
                   <span aria-hidden="true">✓ </span>
