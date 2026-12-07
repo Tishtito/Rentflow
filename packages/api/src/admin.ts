@@ -10,6 +10,7 @@ import type {
   Invoice,
   InvoiceListStatus,
   InvoiceSummary,
+  BalanceExcusal,
   LeaseCharge,
   LeaseRentChange,
   MeterReadingEntry,
@@ -488,6 +489,28 @@ export const useExcludeCharge = () =>
 export const useIncludeCharge = () =>
   useAdminWrite((api, { leaseId, charge_code }: { leaseId: number; charge_code: string }) =>
     api.delete(`/api/admin/leases/${leaseId}/charge-exclusions/${encodeURIComponent(charge_code)}`),
+  );
+
+/** Amounts excused on the lease, newest first. */
+export function useBalanceExcusals(leaseId: number | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'leases', leaseId, 'balance-excusals'],
+    queryFn: () => api.get<{ data: BalanceExcusal[] }>(`/api/admin/leases/${leaseId}/balance-excusals`).then((r) => r.data),
+    enabled: leaseId !== undefined,
+  });
+}
+
+/** Excuse part or all of what the tenant owes. */
+export const useExcuseBalance = () =>
+  useAdminWrite((api, { leaseId, amount, reason }: { leaseId: number; amount: string; reason: string }) =>
+    api.post(`/api/admin/leases/${leaseId}/balance-excusals`, { amount, reason }),
+  );
+
+/** Put an excused amount back on the tenant's balance. */
+export const useUndoBalanceExcusal = () =>
+  useAdminWrite((api, { leaseId, id }: { leaseId: number; id: number }) =>
+    api.delete(`/api/admin/leases/${leaseId}/balance-excusals/${id}`),
   );
 
 export function useRentChanges(leaseId: number | undefined) {

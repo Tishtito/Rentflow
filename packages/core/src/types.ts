@@ -196,7 +196,9 @@ export interface Invoice {
   balance_brought_forward: Money;
   total_due: Money;
   amount_paid: Money;
-  /** What is still owed on this bill after payments. */
+  /** Admin only: how much of this bill was excused. */
+  amount_excused?: Money;
+  /** What is still owed on this bill after payments (and anything excused). */
   balance_remaining: Money;
   status: InvoiceStatus;
   /** move_in (deposit + prorated rent), monthly (billing day) or adjustment. */
@@ -355,6 +357,18 @@ export interface RebillResponse extends SentResponse {
   invoice_id: number;
 }
 
+/** GET /api/admin/leases/{id}/balance-excusals: an amount the tenant was excused from paying. */
+export interface BalanceExcusal {
+  id: number;
+  amount: Money;
+  reason: string;
+  created_by: string | null;
+  created_at: ISODateTime;
+  undone_by: string | null;
+  /** Set = put back on the balance. */
+  undone_at: ISODateTime | null;
+}
+
 /** One charge of a tenant's house and whether they pay it (GET leases/{id}/charges). */
 export interface LeaseCharge {
   charge_code: string;
@@ -449,6 +463,7 @@ export type PermissionName =
   | 'payments.record'
   | 'invoices.view'
   | 'invoices.manage'
+  | 'balances.excuse'
   | 'billing.view'
   | 'billing.run'
   | 'rates.view'

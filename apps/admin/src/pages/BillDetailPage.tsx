@@ -148,8 +148,11 @@ export function BillDetailPage() {
               {formatKES(bill.balance_remaining, { decimals: 2 })}
             </span>
             <span className="text-sm text-muted">
-              Paid so far {formatKES(bill.amount_paid, { decimals: 2 })} of {formatKES(bill.total_due, { decimals: 2 })} · lease{' '}
-              {bill.lease_id}
+              Paid so far {formatKES(bill.amount_paid, { decimals: 2 })} of {formatKES(bill.total_due, { decimals: 2 })}
+              {bill.status !== 'void' &&
+                toCents(bill.amount_excused ?? '0') > 0 &&
+                ` · Excused ${formatKES(bill.amount_excused ?? '0', { decimals: 2 })}`}{' '}
+              · lease {bill.lease_id}
             </span>
           </Card>
           {(bill.deliveries ?? []).length > 0 ? (
