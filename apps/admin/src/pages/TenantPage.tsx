@@ -3,10 +3,12 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   downloadInvoicePdf,
   useApi,
+  useBalanceExcusals,
   useCan,
   useChangeRent,
   useEndLease,
   useExcludeCharge,
+  useExcuseBalance,
   useIncludeCharge,
   useLeaseCharges,
   useRentChanges,
@@ -14,6 +16,7 @@ import {
   useSendTenantPasswordReset,
   useSetTenantPassword,
   useTenantDetail,
+  useUndoBalanceExcusal,
   useUpdateTenant,
 } from '@rentflow/api';
 import {
@@ -51,7 +54,7 @@ import {
 import { fieldErrors, formMessage } from '../errors';
 import { BillNowPanel } from '../panels/BillPanels';
 
-type Panel = 'edit' | 'end' | 'password' | 'rent' | 'bill' | null;
+type Panel = 'edit' | 'end' | 'password' | 'rent' | 'bill' | 'excuse' | null;
 
 /** One tenant: contact, home and balance, bills and payments; edit, resend invitation, password, change rent, move out. */
 export function TenantPage() {
@@ -75,7 +78,10 @@ export function TenantPage() {
   if (tenant.isError) return <ErrorState message={tenant.error.message} onRetry={() => void tenant.refetch()} />;
   const t = tenant.data;
   const lease = t.current_lease;
+  // After moving out, what they still owe is on their last lease.
+  const balanceLease = lease ?? t.leases?.[0];
   const balance = lease?.balance ?? t.leases?.[0]?.balance ?? null;
+  const canExcuse = can('balances.excuse');
   const inviteError = formMessage(invite.error);
 
   return (
@@ -152,6 +158,9 @@ export function TenantPage() {
           {panel === 'edit' && <EditTenantPanel tenant={t} onClose={() => setPanel(null)} />}
           {panel === 'password' && <PasswordPanel tenant={t} onClose={() => setPanel(null)} />}
           {panel === 'bill' && lease && <BillNowPanel lease={{ ...lease, tenant_name: t.full_name }} onClose={() => setPanel(null)} />}
+          {panel === 'excuse' && balanceLease && balance != null && (
+            <ExcuseBalancePanel leaseId={balanceLease.id} balance={balance} onClose={() => setPanel(null)} />
+          )}
           {panel === 'rent' && lease && (
             <ChangeRentPanel leaseId={lease.id} unit={lease.unit_number ?? ''} rent={lease.monthly_rent} onClose={() => setPanel(null)} />
           )}
@@ -169,6 +178,12 @@ export function TenantPage() {
                 {toCents(balance) < 0 ? `${formatKES(-toCents(balance) / 100)} credit` : formatKES(balance)}
               </span>
             )}
+            {canExcuse && balance != null && toCents(balance) > 0 && (
+              <Button className="self-start" onClick={() => setPanel('excuse')}>
+                Excuse balance…
+              </Button>
+            )}
+            {balanceLease && <ExcusedBalances leaseId={balanceLease.id} canUndo={canExcuse} />}
             {lease && (
               <dl className="num m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
                 <dt className="text-muted">Rent</dt>
@@ -423,6 +438,96 @@ function ExcuseChargePanel({
         </Button>
       </form>
     </SidePanel>
+  );
+}
+
+/** Write off part or all of what the tenant owes. Not a payment: money collected stays the same and nothing is sent. */
+function ExcuseBalancePanel({ leaseId, balance, onClose }: { leaseId: number; balance: string; onClose: () => void }) {
+  const excuse = useExcuseBalance();
+  const [amount, setAmount] = useState(balance);
+  const [reason, setReason] = useState('');
+  const errors = fieldErrors(excuse.error);
+  const message = formMessage(excuse.error, ['amount', 'reason']);
+  const cents = toCents(amount.trim() || '0');
+  const valid = cents > 0 && cents <= toCents(balance);
+
+  return (
+    <SidePanel title="Excuse balance" subtitle={`Owes ${formatKES(balance, { decimals: 2 })}`} onClose={onClose} className="flex-none">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          excuse.mutate({ leaseId, amount: amount.trim(), reason }, { onSuccess: onClose });
+        }}
+      >
+        {message && <Notice tone="danger">{message}</Notice>}
+        <TextField
+          label="Amount to excuse (KES)"
+          inputMode="decimal"
+          numeric
+          required
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          error={errors.amount}
+        />
+        <TextField
+          label="Reason"
+          required
+          value={reason}
+          maxLength={500}
+          onChange={(e) => setReason(e.target.value)}
+          error={errors.reason}
+        />
+        <span className="text-xs text-muted">
+          {valid && `They'll owe ${formatKES((toCents(balance) - cents) / 100, { decimals: 2 })}. `}
+          This isn&apos;t a payment, so money collected stays the same. The tenant isn&apos;t told and never sees the reason. You can undo
+          it.
+        </span>
+        <Button type="submit" variant="primary" size="lg" disabled={excuse.isPending || !valid || reason.trim() === ''}>
+          {excuse.isPending ? 'Saving…' : 'Excuse balance'}
+        </Button>
+      </form>
+    </SidePanel>
+  );
+}
+
+/** Amounts excused on the lease, newest first (hidden when there are none). */
+function ExcusedBalances({ leaseId, canUndo }: { leaseId: number; canUndo: boolean }) {
+  const excusals = useBalanceExcusals(leaseId);
+  const undo = useUndoBalanceExcusal();
+  const rows = excusals.data ?? [];
+  const error = fieldErrors(undo.error).excusal ?? formMessage(undo.error, ['excusal']);
+  if (rows.length === 0) return null;
+
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-muted">Excused balances ({rows.length})</summary>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
+        {rows.map((x) => (
+          <li key={x.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex min-w-0 flex-col">
+              <span className={cn('num', x.undone_at && 'text-muted line-through')}>{formatKES(x.amount, { decimals: 2 })}</span>
+              <span className="text-xs text-muted">
+                {formatDate(x.created_at, { year: true })}
+                {x.created_by ? ` · ${x.created_by}` : ''} · {x.reason}
+              </span>
+              {x.undone_at && (
+                <span className="text-xs text-muted">
+                  Undone {formatDate(x.undone_at, { year: true })}
+                  {x.undone_by ? ` · ${x.undone_by}` : ''}
+                </span>
+              )}
+            </span>
+            {canUndo && !x.undone_at && (
+              <Button disabled={undo.isPending} onClick={() => undo.mutate({ leaseId, id: x.id })}>
+                Undo
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
