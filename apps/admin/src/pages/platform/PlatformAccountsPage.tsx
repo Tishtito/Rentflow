@@ -15,12 +15,14 @@ import {
   PageHeader,
   Pager,
   SearchInput,
+  SubscriptionBadge,
   actionsColumn,
 } from '@rentflow/ui';
 import { AccountCreatePanel } from './AccountPanels';
 import { openAccount } from './openAccount';
 
 type StatusFilter = '' | 'active' | 'suspended' | 'closed';
+type SubscriptionFilter = '' | 'ending_soon' | 'grace' | 'ended' | 'none';
 
 /** Every landlord account: search, status, create, open one to act inside it. */
 export function PlatformAccountsPage() {
@@ -30,6 +32,7 @@ export function PlatformAccountsPage() {
   const [debounced, setDebounced] = useState('');
   const [page, setPage] = useState(1);
   const status = (params.get('status') ?? '') as StatusFilter;
+  const subscription = (params.get('subscription') ?? '') as SubscriptionFilter;
   const creating = params.get('new') === '1';
   useEffect(() => {
     const t = setTimeout(() => {
@@ -38,7 +41,12 @@ export function PlatformAccountsPage() {
     }, 300);
     return () => clearTimeout(t);
   }, [search]);
-  const accounts = usePlatformAccounts({ search: debounced || undefined, status: status || undefined, page });
+  const accounts = usePlatformAccounts({
+    search: debounced || undefined,
+    status: status || undefined,
+    subscription: subscription || undefined,
+    page,
+  });
   const setParam = (k: string, v: string) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
@@ -82,6 +90,21 @@ export function PlatformAccountsPage() {
                 { value: 'closed', label: 'Closed' },
               ]}
             />
+            <FilterChips<SubscriptionFilter>
+              label="Subscription"
+              value={subscription}
+              onChange={(v) => {
+                setParam('subscription', v);
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'Any subscription' },
+                { value: 'ending_soon', label: 'Ending soon' },
+                { value: 'grace', label: 'In grace' },
+                { value: 'ended', label: 'View only' },
+                { value: 'none', label: 'Not set' },
+              ]}
+            />
           </div>
           {accounts.isPending ? (
             <LoadingState />
@@ -93,7 +116,7 @@ export function PlatformAccountsPage() {
                 caption="Landlord accounts"
                 rows={accounts.data.data}
                 rowKey={(a) => a.id}
-                empty={debounced || status ? 'No accounts match.' : 'No accounts yet.'}
+                empty={debounced || status || subscription ? 'No accounts match.' : 'No accounts yet.'}
                 columns={[
                   {
                     key: 'name',
@@ -131,6 +154,21 @@ export function PlatformAccountsPage() {
                       ) : (
                         <span className="text-muted">Not billed yet</span>
                       ),
+                  },
+                  {
+                    key: 'subscription',
+                    header: 'Subscription',
+                    cell: (a) => (
+                      <>
+                        <SubscriptionBadge subscription={a.subscription} />
+                        {a.subscription.ends_on && (
+                          <span className="block text-xs text-muted">
+                            {a.subscription.state === 'grace' || a.subscription.state === 'ended' ? 'Ended' : 'Ends'}{' '}
+                            {formatDate(a.subscription.ends_on, { year: true })}
+                          </span>
+                        )}
+                      </>
+                    ),
                   },
                   { key: 'status', header: 'Status', cell: (a) => <AccountStatusBadge status={a.status} /> },
                   actionsColumn<PlatformAccount>((a) => [

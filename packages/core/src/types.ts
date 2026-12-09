@@ -196,7 +196,9 @@ export interface Invoice {
   balance_brought_forward: Money;
   total_due: Money;
   amount_paid: Money;
-  /** What is still owed on this bill after payments. */
+  /** Admin only: how much of this bill was excused. */
+  amount_excused?: Money;
+  /** What is still owed on this bill after payments (and anything excused). */
   balance_remaining: Money;
   status: InvoiceStatus;
   /** move_in (deposit + prorated rent), monthly (billing day) or adjustment. */
@@ -355,6 +357,42 @@ export interface RebillResponse extends SentResponse {
   invoice_id: number;
 }
 
+/** GET /api/admin/leases/{id}/balance-excusals: an amount the tenant was excused from paying. */
+export interface BalanceExcusal {
+  id: number;
+  amount: Money;
+  reason: string;
+  created_by: string | null;
+  created_at: ISODateTime;
+  undone_by: string | null;
+  /** Set = put back on the balance. */
+  undone_at: ISODateTime | null;
+}
+
+/** One charge of a tenant's house and whether they pay it (GET leases/{id}/charges). */
+export interface LeaseCharge {
+  charge_code: string;
+  label: string;
+  billing_type: 'metered' | 'fixed';
+  rate: Money;
+  unit_of_measure: string | null;
+  /** Excused on the next bill. */
+  excluded: boolean;
+  /** First bill the excuse applies to (in the future = from the next bill). */
+  excluded_from: ISODate | null;
+  reason: string | null;
+  /** The excused spell ends and the charge comes back on this bill. */
+  charged_again_from: ISODate | null;
+  history: Array<{
+    id: number;
+    starts_on: ISODate;
+    ends_on: ISODate | null;
+    reason: string | null;
+    created_by: string | null;
+    ended_by: string | null;
+  }>;
+}
+
 /** One rent change on a lease (GET leases/{id}/rent-changes). */
 export interface LeaseRentChange {
   id: number;
@@ -376,6 +414,53 @@ export interface NotificationDelivery {
   sent_at: ISODateTime | null;
   delivered_at?: ISODateTime | null;
   created_at?: ISODateTime;
+}
+
+/** Why a message failed: who refused it, their error code and their words. */
+export interface MessageFailure {
+  source: 'whatsapp' | 'email' | 'rentflow';
+  code: string | null;
+  message: string;
+}
+
+/** One try at sending a message. */
+export interface MessageTry {
+  id: number;
+  status: 'sent' | 'failed';
+  recipient: string;
+  source: MessageFailure['source'] | null;
+  code: string | null;
+  http_status: number | null;
+  message: string | null;
+  /** The other service's extra fields (WhatsApp: type, subcode, details, trace_id…). */
+  details: Record<string, string>;
+  created_at: ISODateTime;
+}
+
+/** GET /api/admin/messages/failed and /messages/{id}: a bill, receipt or invitation sent to a tenant. */
+export interface TenantMessage {
+  id: number;
+  type: 'bill_issued' | 'bill_resent' | 'payment_receipt' | 'tenant_invitation';
+  channel: Channel;
+  recipient: string;
+  /** Where a resend would go: the tenant's contact now. */
+  send_to: string | null;
+  status: DeliveryStatus;
+  tenant: { id: number; full_name: string } | null;
+  unit_number: string | null;
+  property_name: string | null;
+  /** Bill or receipt number. */
+  reference: string | null;
+  invoice_id: number | null;
+  failure: MessageFailure | null;
+  /** Why it can't be resent and what to fix first. */
+  blocked: { reason: 'status' | 'void' | 'invitation' | 'whatsapp' | 'contact'; message: string } | null;
+  attempts: number;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+  dismissed_at: ISODateTime | null;
+  /** Every try, newest first; only on messages/{id}. */
+  tries?: MessageTry[];
 }
 
 export interface StatementLine {
@@ -408,6 +493,75 @@ export interface AuthUser {
   /** Permission names (see PermissionName); super admins get ["*"]. */
   permissions: string[];
   is_owner: boolean;
+  /** The account's Rentflow subscription; null for super admins. */
+  subscription?: SubscriptionSummary | null;
+}
+
+/* ---------- Landlord subscriptions ---------- */
+
+/** none = not limited; grace = ended, still full access; ended = view only. */
+export type SubscriptionState = 'none' | 'trial' | 'active' | 'grace' | 'ended';
+
+export interface SubscriptionSummary {
+  state: SubscriptionState;
+  /** Last day covered. */
+  ends_on: ISODate | null;
+  view_only_from: ISODate | null;
+  /** Negative once it has ended. */
+  days_left: number | null;
+  ending_soon: boolean;
+}
+
+export interface SubscriptionRenewal {
+  id: number;
+  price: Money;
+  starts_on: ISODate;
+  ends_on: ISODate;
+  reference: string | null;
+  renewed_at: ISODateTime;
+}
+
+/** GET /api/admin/subscription (Owners) */
+export interface Subscription extends SubscriptionSummary {
+  price: Money | null;
+  period_months: number | null;
+  renewals: SubscriptionRenewal[];
+}
+
+export interface SubscriptionChange {
+  id: number;
+  type: 'trial' | 'set' | 'edited' | 'renewed' | 'removed';
+  price: Money | null;
+  starts_on: ISODate | null;
+  ends_on: ISODate | null;
+  reference: string | null;
+  note: string | null;
+  by: string | null;
+  created_at: ISODateTime;
+}
+
+export interface SubscriptionNotice {
+  id: number;
+  type: string;
+  ends_on: ISODate;
+  status: 'queued' | 'sent' | 'failed' | 'skipped';
+  sent_to: string[];
+  error: string | null;
+  sent_at: ISODateTime | null;
+  created_at: ISODateTime;
+}
+
+/** The subscription part of GET /api/platform/accounts/{id} */
+export interface PlatformSubscription extends SubscriptionSummary {
+  price: Money | null;
+  period_months: number | null;
+  starts_on: ISODate | null;
+  grace_days: number | null;
+  is_trial: boolean;
+  next_period: { starts_on: ISODate; ends_on: ISODate } | null;
+  leases_behind: number;
+  history: SubscriptionChange[];
+  notices: SubscriptionNotice[];
 }
 
 /** Everything a role can allow (backend App\Enums\Permission). */
@@ -425,6 +579,7 @@ export type PermissionName =
   | 'payments.record'
   | 'invoices.view'
   | 'invoices.manage'
+  | 'balances.excuse'
   | 'billing.view'
   | 'billing.run'
   | 'rates.view'
@@ -482,6 +637,7 @@ export interface PlatformAccount {
   team_count: number;
   last_billing_run: { run_date: ISODate; status: BillingRunStatus; invoices_created: number; leases_skipped: number } | null;
   whatsapp_status: WhatsAppStatus | null;
+  subscription: SubscriptionSummary;
   created_at: ISODateTime;
 }
 
@@ -520,6 +676,7 @@ export interface PlatformAccountDetail {
     leases_skipped: number;
     finished_at: ISODateTime | null;
   }>;
+  subscription: PlatformSubscription;
   deliveries_7d: Array<{ channel: Channel; status: DeliveryStatus; count: number }>;
   whatsapp: {
     status: WhatsAppStatus;
@@ -543,6 +700,9 @@ export interface PlatformOverview {
     failed_deliveries: number;
     billing_runs_with_problems_7d: number;
     whatsapp_disabled: number;
+    subscriptions_ending_soon: number;
+    subscriptions_grace: number;
+    subscriptions_ended: number;
     failed_jobs: number;
   };
   recent_activity: AuditEntry[];
@@ -591,6 +751,34 @@ export interface PlatformWhatsAppNumber {
   updated_at: ISODateTime;
   sent_7d: number;
   failed_7d: number;
+}
+
+/** GET /api/platform/message-usage: one landlord's month. Costs are decimal strings. */
+export interface MessageUsageRow {
+  account_id: number;
+  account_name: string;
+  account_status: 'active' | 'suspended' | 'closed';
+  email: number;
+  whatsapp: number;
+  /** USD: WhatsApp messages × the price list. */
+  estimated_cost: string;
+  whatsapp_connected: boolean;
+  /** What Meta says, in the landlord's Meta currency. `error` = why the latest fetch failed. */
+  reported: { cost: string | null; currency: string | null; error: string | null; fetched_at: ISODateTime | null } | null;
+}
+
+export interface MessageUsage {
+  month: string;
+  totals: { email: number; whatsapp: number; estimated_cost: string; reported_cost: string | null };
+  accounts: MessageUsageRow[];
+}
+
+/** GET /api/platform/whatsapp-prices */
+export interface WhatsAppPrice {
+  category: 'utility' | 'marketing';
+  current: string | null;
+  /** Newest first. */
+  history: { price: string; effective_from: ISODate }[];
 }
 
 /** GET /api/platform/admins */

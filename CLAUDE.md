@@ -4,17 +4,17 @@ Two React apps for the Rentflow rental system, sharing one set of packages. Back
 `../backend` (read its `CLAUDE.md` and `docs/SCHEMA.md`).
 Stack: pnpm workspaces + Turborepo, Vite 5, React 18, TypeScript (strict), Tailwind 3, React Router 6, TanStack Query 5.
 
-| App | Port | Users | Routes |
-|---|---|---|---|
-| `apps/admin` | 5173 | landlord staff by role (`/admin/*`), super admins (`/platform/*`) | `AdminShell` (dark sidebar) |
-| `apps/portal` | 5174 | tenants, phone-first | `TenantShell` / `TenantAuthLayout` |
+| App           | Port | Users                                                             | Routes                             |
+| ------------- | ---- | ----------------------------------------------------------------- | ---------------------------------- |
+| `apps/admin`  | 5173 | landlord staff by role (`/admin/*`), super admins (`/platform/*`) | `AdminShell` (dark sidebar)        |
+| `apps/portal` | 5174 | tenants, phone-first                                              | `TenantShell` / `TenantAuthLayout` |
 
-| Package | What's in it |
-|---|---|
-| `@rentflow/config` | design tokens (`tokens.js`), Tailwind preset, tsconfig base, ESLint + PostCSS config |
-| `@rentflow/core` | API types (`types.ts`, mirror the Laravel Resources), money/date formatting (`format.ts`), `cn` |
-| `@rentflow/ui` | every component: primitives, layout shells, feedback, domain components; `styles.css` |
-| `@rentflow/api` | fetch client (cookie or token auth), `ApiProvider`, TanStack Query hooks per endpoint, `RequireAuth` |
+| Package            | What's in it                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@rentflow/config` | design tokens (`tokens.js`), Tailwind preset, tsconfig base, ESLint + PostCSS config                                                                   |
+| `@rentflow/core`   | API types (`types.ts`, mirror the Laravel Resources), money/date formatting (`format.ts`), `cn`                                                        |
+| `@rentflow/ui`     | every component: primitives, layout shells, feedback, domain components; `styles.css`                                                                  |
+| `@rentflow/api`    | fetch client (cookie or token auth), `ApiProvider`, TanStack Query hooks per endpoint, `RequireAuth`                                                   |
 | `@rentflow/native` | Capacitor helpers: `isNative()`, `secureTokenStore()` (Keychain/Keystore), `useNativeShell()` (Android back button, status bar, splash), `useOnline()` |
 
 Packages are source-only (no build step): `exports` point at `src/*.ts`, and Vite/TS compile them from source.
@@ -114,19 +114,19 @@ add a new component only when nothing fits, in the right folder so the next scre
 
 ## Component catalogue (`@rentflow/ui`)
 
-| Folder | Components |
-|---|---|
-| `primitives` | `Button` (`primary`, `secondary`, `outline-brand`, `danger-outline`, `ghost`, `mint`; `md`/`lg`/`xl`), `ButtonLink`, `IconButton`, `Badge` + status badges, `Card`, `Eyebrow`, `VisuallyHidden`, `StatCard`, `StatGrid`, `ProgressBar`, `TextField`, `SelectField`, `SearchInput`, `FilterChips`, `ChannelPicker`, `SegmentedControl`, `SwitchRow`, `DataTable<T>`, `SidePanel`, `BottomSheet` |
-| `layout` | `AdminShell` (+ `landlordNav`, `superAdminNav`; props `user`, `onLogout`, `accountName`, `onSwitchAccount`, `bottomNav`; top bar + menu below `md`), `BottomNav` (+ `landlordTabs`), `PageHeader`, `Tabs`, `TenantShell` (`base`), `TenantAuthLayout`, `CaretakerHeader` |
-| `feedback` | `Notice`, `LoadingState`, `ErrorState`, `ComingSoon`, `UpdatePrompt` (PWA), `OfflineBanner` |
-| `auth` | **Auth screens only** (dark leaf design, `rentflow-auth.html`): `AuthScene` (sliding Welcome/Form panels, `mode` + `flipped`), `AuthStagger`, `AuthWelcome`, `AuthHeading`, `FloatingField` (floating label, `revealable` password, `error`), `PasswordStrength`, `AuthButton` (`loading`), `AuthCheckbox`, `AuthMeta`, `AuthFoot`, `AuthFormLayout` (`social` = "OR" column), `AuthLogo`, `authLink` |
-| `billing` | `BillLinesTable`, `BillTotals`, `BillDocument`, `DeliveryList`, `LeaseStatement`, `BillingRunsTable`, `ChargeRateCard`, `RateHistoryTable` |
-| `payments` | `PaymentsTable`, `PaymentOutcomeBadge`, `UnmatchedPaymentRow`, `RecordPaymentPanel` (live balance-after, API `errors`) |
-| `readings` | `MeterReadingCard`, `ReadingTaskLink` |
-| `dashboard` | `AttentionPanel`, `AttentionItem`, `CollectionBars`, `AmountRow` |
-| `tenant` | `AmountDueCard`, `TenantBillCard` (glass, portal), `PaymentHistoryList` (admin), `HomeChoiceList` |
-| `portal` | Tenant portal glass kit, see design rule 12 |
-| `units` | `MoveInPanel` |
+| Folder       | Components                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `primitives` | `Button` (`primary`, `secondary`, `outline-brand`, `danger-outline`, `ghost`, `mint`; `md`/`lg`/`xl`), `ButtonLink`, `IconButton`, `Badge` + status badges, `Card`, `Eyebrow`, `VisuallyHidden`, `StatCard`, `StatGrid`, `ProgressBar`, `TextField`, `SelectField`, `SearchInput`, `FilterChips`, `ChannelPicker`, `SegmentedControl`, `SwitchRow`, `DataTable<T>`, `SidePanel`, `BottomSheet`        |
+| `layout`     | `AdminShell` (+ `landlordNav`, `superAdminNav`; props `user`, `onLogout`, `accountName`, `onSwitchAccount`, `bottomNav`; top bar + menu below `md`), `BottomNav` (+ `landlordTabs`), `PageHeader`, `Tabs`, `TenantShell` (`base`), `TenantAuthLayout`, `CaretakerHeader`                                                                                                                              |
+| `feedback`   | `Notice`, `LoadingState`, `ErrorState`, `ComingSoon`, `UpdatePrompt` (PWA), `OfflineBanner`                                                                                                                                                                                                                                                                                                           |
+| `auth`       | **Auth screens only** (dark leaf design, `rentflow-auth.html`): `AuthScene` (sliding Welcome/Form panels, `mode` + `flipped`), `AuthStagger`, `AuthWelcome`, `AuthHeading`, `FloatingField` (floating label, `revealable` password, `error`), `PasswordStrength`, `AuthButton` (`loading`), `AuthCheckbox`, `AuthMeta`, `AuthFoot`, `AuthFormLayout` (`social` = "OR" column), `AuthLogo`, `authLink` |
+| `billing`    | `BillLinesTable`, `BillTotals`, `BillDocument`, `DeliveryList`, `LeaseStatement`, `BillingRunsTable`, `ChargeRateCard`, `RateHistoryTable`                                                                                                                                                                                                                                                            |
+| `payments`   | `PaymentsTable`, `PaymentOutcomeBadge`, `UnmatchedPaymentRow`, `RecordPaymentPanel` (live balance-after, API `errors`)                                                                                                                                                                                                                                                                                |
+| `readings`   | `MeterReadingCard`, `ReadingTaskLink`                                                                                                                                                                                                                                                                                                                                                                 |
+| `dashboard`  | `AttentionPanel`, `AttentionItem`, `CollectionBars`, `AmountRow`                                                                                                                                                                                                                                                                                                                                      |
+| `tenant`     | `AmountDueCard`, `TenantBillCard` (glass, portal), `PaymentHistoryList` (admin), `HomeChoiceList`                                                                                                                                                                                                                                                                                                     |
+| `portal`     | Tenant portal glass kit, see design rule 12                                                                                                                                                                                                                                                                                                                                                           |
+| `units`      | `MoveInPanel`                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Icons: `packages/ui/src/icons.tsx` (stroke SVGs, `currentColor`, aria-hidden).
 
@@ -159,6 +159,11 @@ Icons: `packages/ui/src/icons.tsx` (stroke SVGs, `currentColor`, aria-hidden).
   (previous page in the app, else `back` / the last breadcrumb link; `back={false}` hides it); portal pages via `PortalPage`.
 - Panels live in `apps/admin/src/panels` (property, unit + meters); API errors map onto fields with `fieldErrors()` /
   `formMessage()` (`apps/admin/src/errors.ts`). Writes refresh all admin queries (`useAdminWrite` in `packages/api`).
+- **Message usage:** Messaging page → "Usage & cost" tab (`platform/MessageUsage`): emails / WhatsApp per landlord and month, cost in USD (`formatUSD`), price panel.
+- **Subscriptions:** `platform/SubscriptionCard` on the platform account page (set up, edit, renew, history, emails); owners' `/admin/settings/subscription`
+  (`SubscriptionPage`); banner on every admin page from `user.subscription` (`subscriptionBanner` in core). A 402 from the API = view only (`onSubscriptionEnded`).
+- **Messages** (`/admin/messages`, `MessagesPage`): failed bills, receipts and invitations; resend (one / all), dismiss + undo. `panels/MessagePanel` = why it
+  failed (also "Why?" on the bill page): `failureHelp()` (`@rentflow/core`, Meta / SMTP code → plain words) + the provider's exact error + every try.
 - **Bills** (`/admin/bills`: search, filters in the URL, totals, PDF download via `downloadInvoicePdf` / `api.download`, resend and
   void panels in `apps/admin/src/panels/BillPanels.tsx`; bill page shows Messages and void details).
 - **Tenant portal after login:** home (`AmountDueCard` per home, latest `TenantBillCard` + PDF, recent payments), `/bills`,

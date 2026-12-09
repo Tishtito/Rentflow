@@ -45,6 +45,8 @@ export interface ApiClientOptions {
   tokenStore?: TokenStore;
   /** Called on any 401: the session expired or was logged out elsewhere. */
   onUnauthorized?: () => void;
+  /** Called on any 402: the landlord's Rentflow subscription has ended, so nothing can be saved. */
+  onSubscriptionEnded?: () => void;
   fetch?: typeof fetch;
 }
 
@@ -58,7 +60,14 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
 }
 
-export function createApiClient({ baseUrl = '', auth = 'cookie', tokenStore, onUnauthorized, fetch: fetchImpl }: ApiClientOptions = {}) {
+export function createApiClient({
+  baseUrl = '',
+  auth = 'cookie',
+  tokenStore,
+  onUnauthorized,
+  onSubscriptionEnded,
+  fetch: fetchImpl,
+}: ApiClientOptions = {}) {
   if (auth === 'token' && !tokenStore) throw new Error('Token auth needs a tokenStore.');
   const doFetch: typeof fetch = (...args) => (fetchImpl ?? globalThis.fetch)(...args);
   let csrfReady = false;
@@ -111,6 +120,7 @@ export function createApiClient({ baseUrl = '', auth = 'cookie', tokenStore, onU
         if (auth === 'token') await tokenStore!.clear();
         onUnauthorized?.();
       }
+      if (res.status === 402) onSubscriptionEnded?.();
       throw new ApiError(res.status, data?.message || res.statusText || `Request failed (${res.status})`, data?.errors ?? {});
     }
 

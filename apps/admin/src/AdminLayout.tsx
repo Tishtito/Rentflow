@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { RequireAuth, useAdminLogout, useAdminUser } from '@rentflow/api';
-import type { AuthUser } from '@rentflow/core';
-import { AdminShell, BottomNav, LoadingState, landlordTabs, superAdminNav } from '@rentflow/ui';
+import { subscriptionBanner, type AuthUser } from '@rentflow/core';
+import { AdminShell, BottomNav, LoadingState, Notice, landlordTabs, superAdminNav } from '@rentflow/ui';
 import { actingAccount, setActingAccount } from './acting';
 import { allowedNav, initials, roleLabel } from './session';
 
@@ -19,11 +19,20 @@ export function AdminLayout({ variant }: { variant: 'landlord' | 'super' }) {
     variant === 'super' ? user.role === 'super_admin' : user.role === 'staff' || (user.role === 'super_admin' && acting !== null);
 
   return (
-    <RequireAuth session={session} loginPath="/login" fallback={<LoadingState className="min-h-screen" />} allow={allow} forbidden={<Forbidden />}>
+    <RequireAuth
+      session={session}
+      loginPath="/login"
+      fallback={<LoadingState className="min-h-screen" />}
+      allow={allow}
+      forbidden={<Forbidden />}
+    >
       {session.data && (
         <>
           {variant === 'landlord' && session.data.role === 'super_admin' && acting && (
-            <div role="status" className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-3 bg-gold-soft px-4 py-2 text-sm text-gold-ink">
+            <div
+              role="status"
+              className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-3 bg-gold-soft px-4 py-2 text-sm text-gold-ink"
+            >
               <span>
                 Acting in <strong>{acting.name}</strong> as a platform admin · your actions are logged
               </span>
@@ -43,6 +52,7 @@ export function AdminLayout({ variant }: { variant: 'landlord' | 'super' }) {
             variant={variant}
             accountName={variant === 'landlord' && session.data.role === 'super_admin' ? acting?.name : undefined}
             nav={variant === 'super' ? superAdminNav : allowedNav(session.data)}
+            banner={variant === 'landlord' ? <SubscriptionNotice user={session.data} /> : undefined}
             bottomNav={variant === 'landlord' ? <BottomNav tabs={landlordTabs} allowed={allowedNav(session.data)} /> : undefined}
             user={{ name: session.data.name, roleLabel: roleLabel(session.data), initials: initials(session.data.name) }}
             userTo={variant === 'super' ? '/platform/account' : '/admin/account'}
@@ -58,6 +68,25 @@ export function AdminLayout({ variant }: { variant: 'landlord' | 'super' }) {
         </>
       )}
     </RequireAuth>
+  );
+}
+
+/** The landlord's subscription is ending or has ended. Never for super admins. */
+function SubscriptionNotice({ user }: { user: AuthUser }) {
+  const banner = subscriptionBanner(user.subscription);
+  if (!banner) return null;
+  return (
+    <Notice tone={banner.tone} title={banner.title}>
+      <span>
+        {banner.text}
+        {user.is_owner && (
+          <>
+            {' '}
+            <Link to="/admin/settings/subscription">View subscription</Link>
+          </>
+        )}
+      </span>
+    </Notice>
   );
 }
 

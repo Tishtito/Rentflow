@@ -10,6 +10,8 @@ import type {
   Invoice,
   InvoiceListStatus,
   InvoiceSummary,
+  BalanceExcusal,
+  LeaseCharge,
   LeaseRentChange,
   MeterReadingEntry,
   MeterReadingTask,
@@ -27,6 +29,8 @@ import type {
   Wrapped,
   RebillResponse,
   SentResponse,
+  Subscription,
+  TenantMessage,
 } from '@rentflow/core';
 import { ApiError, query, type ApiClient } from './client';
 import { useApi } from './context';
@@ -60,6 +64,8 @@ export function useAdminUser() {
     queryKey: adminKeys.user,
     queryFn: async () => (await orNull(api.get<{ user: AuthUser }>('/api/admin/user'), 401))?.user ?? null,
     staleTime: Infinity,
+    // Subscription ended: keep checking, so a renewal shows without reloading the page.
+    refetchInterval: (q) => (['grace', 'ended'].includes(q.state.data?.subscription?.state ?? '') ? 5 * 60_000 : false),
     retry: false,
   });
 }
@@ -340,6 +346,52 @@ function useAdminWrite<TInput, TResult = unknown>(
   });
 }
 
+/* ---------- Rentflow subscription ---------- */
+
+/** The landlord's own subscription (Owners). */
+export function useSubscription() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'subscription'],
+    queryFn: () => api.get<Wrapped<Subscription>>('/api/admin/subscription').then((r) => r.data),
+  });
+}
+
+/* ---------- Messages that didn't reach the tenant ---------- */
+
+/** Refetched now and then: a resend that fails again comes back to the list. */
+export function useFailedMessages(filters: { search?: string; channel?: string; page?: number } = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'messages', 'failed', filters],
+    queryFn: () => api.get<Paginated<TenantMessage>>(`/api/admin/messages/failed${query(filters)}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: 20_000,
+  });
+}
+
+/** One message with every try. */
+export function useMessage(id: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'messages', id],
+    queryFn: () => api.get<Wrapped<TenantMessage>>(`/api/admin/messages/${id}`).then((r) => r.data),
+    // While it's on its way, keep looking for the outcome.
+    refetchInterval: (q) => (q.state.data?.status === 'queued' ? 5_000 : false),
+  });
+}
+
+/** Resend a failed message to the tenant's current email or phone. */
+export const useResendMessage = () => useAdminWrite((api, id: number) => api.post<SentResponse>(`/api/admin/messages/${id}/resend`));
+
+export const useResendAllMessages = () => useAdminWrite((api, _: void) => api.post<SentResponse>('/api/admin/messages/failed/resend'));
+
+/** Take a failed message off the list without sending it… */
+export const useDismissMessage = () => useAdminWrite((api, id: number) => api.post(`/api/admin/messages/${id}/dismissal`));
+
+/** …and put it back. */
+export const useRestoreMessage = () => useAdminWrite((api, id: number) => api.delete(`/api/admin/messages/${id}/dismissal`));
+
 /* ---------- Properties, units, meters ---------- */
 
 export function useProperties() {
@@ -465,6 +517,50 @@ export const useBillLeaseNow = () =>
 export const useChangeRent = () =>
   useAdminWrite((api, { leaseId, monthly_rent, reason }: { leaseId: number; monthly_rent: string; reason?: string }) =>
     api.put(`/api/admin/leases/${leaseId}/rent`, { monthly_rent, reason: reason || null }),
+  );
+
+/** Each charge of the tenant's house and whether they pay it. */
+export function useLeaseCharges(leaseId: number | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'leases', leaseId, 'charges'],
+    queryFn: () => api.get<{ data: LeaseCharge[] }>(`/api/admin/leases/${leaseId}/charges`).then((r) => r.data),
+    enabled: leaseId !== undefined,
+  });
+}
+
+/** Excuse the tenant from a charge, from their next bill. */
+export const useExcludeCharge = () =>
+  useAdminWrite((api, { leaseId, charge_code, reason }: { leaseId: number; charge_code: string; reason?: string }) =>
+    api.post(`/api/admin/leases/${leaseId}/charge-exclusions`, { charge_code, reason: reason || null }),
+  );
+
+/** Charge the tenant again, from their next bill. */
+export const useIncludeCharge = () =>
+  useAdminWrite((api, { leaseId, charge_code }: { leaseId: number; charge_code: string }) =>
+    api.delete(`/api/admin/leases/${leaseId}/charge-exclusions/${encodeURIComponent(charge_code)}`),
+  );
+
+/** Amounts excused on the lease, newest first. */
+export function useBalanceExcusals(leaseId: number | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'leases', leaseId, 'balance-excusals'],
+    queryFn: () => api.get<{ data: BalanceExcusal[] }>(`/api/admin/leases/${leaseId}/balance-excusals`).then((r) => r.data),
+    enabled: leaseId !== undefined,
+  });
+}
+
+/** Excuse part or all of what the tenant owes. */
+export const useExcuseBalance = () =>
+  useAdminWrite((api, { leaseId, amount, reason }: { leaseId: number; amount: string; reason: string }) =>
+    api.post(`/api/admin/leases/${leaseId}/balance-excusals`, { amount, reason }),
+  );
+
+/** Put an excused amount back on the tenant's balance. */
+export const useUndoBalanceExcusal = () =>
+  useAdminWrite((api, { leaseId, id }: { leaseId: number; id: number }) =>
+    api.delete(`/api/admin/leases/${leaseId}/balance-excusals/${id}`),
   );
 
 export function useRentChanges(leaseId: number | undefined) {

@@ -1,3 +1,4 @@
+import type { SubscriptionSummary } from '@rentflow/core';
 import type { ReactNode } from 'react';
 import { cn } from '@rentflow/core';
 import type {
@@ -102,6 +103,15 @@ function make<K extends string>(map: Record<K, [Tone, string]>) {
       </Badge>
     );
   };
+}
+
+/** Where a landlord's Rentflow subscription stands. */
+export function SubscriptionBadge({ subscription: s }: { subscription: SubscriptionSummary }) {
+  if (s.state === 'none') return <Badge tone="neutral">Not set</Badge>;
+  if (s.state === 'ended') return <Badge tone="danger">View only</Badge>;
+  if (s.state === 'grace') return <Badge tone="danger">Ended, in grace</Badge>;
+  if (s.ending_soon) return <Badge tone="warn">{s.state === 'trial' ? 'Trial ending soon' : 'Ending soon'}</Badge>;
+  return s.state === 'trial' ? <Badge tone="info">Trial</Badge> : <Badge tone="success">Active</Badge>;
 }
 
 export const InvoiceStatusBadge = make(invoice);

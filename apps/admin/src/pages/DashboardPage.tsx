@@ -110,9 +110,9 @@ export function DashboardPage() {
           )}
           {failed > 0 && (
             <AttentionItem
-              to="/admin/settings/whatsapp"
+              to="/admin/messages"
               title={`${failed} message${failed === 1 ? '' : 's'} failed`}
-              detail="Bills that didn't reach the tenant"
+              detail="Messages that didn't reach the tenant"
               action="Check"
             />
           )}

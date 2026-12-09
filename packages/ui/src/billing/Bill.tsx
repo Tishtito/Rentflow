@@ -168,7 +168,16 @@ export function BillDocument({
 }
 
 /** One row per channel the bill went out on. */
-export function DeliveryList({ deliveries, title = 'Sent to tenant' }: { deliveries: NotificationDelivery[]; title?: string }) {
+export function DeliveryList({
+  deliveries,
+  title = 'Sent to tenant',
+  onWhy,
+}: {
+  deliveries: NotificationDelivery[];
+  title?: string;
+  /** Show a "Why?" button on failed ones. */
+  onWhy?: (id: number) => void;
+}) {
   return (
     <Card title={title} id="deliveries">
       <ul className="m-0 flex list-none flex-col p-0">
@@ -187,6 +196,15 @@ export function DeliveryList({ deliveries, title = 'Sent to tenant' }: { deliver
                 {(d.sent_at ?? d.created_at) && ` · ${formatDateTime((d.sent_at ?? d.created_at)!)}`}
               </span>
               {d.error && <span className="text-xs text-danger-strong">{d.error}</span>}
+              {onWhy && d.status === 'failed' && (
+                <button
+                  type="button"
+                  className="min-h-touch cursor-pointer self-start border-0 bg-transparent p-0 text-xs font-semibold text-brand underline"
+                  onClick={() => onWhy(d.id)}
+                >
+                  Why?
+                </button>
+              )}
             </span>
             <DeliveryStatusBadge status={d.status} />
           </li>

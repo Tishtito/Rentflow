@@ -4,6 +4,7 @@ import { ComingSoon, LoadingState } from '@rentflow/ui';
 import { AdminLayout } from './AdminLayout';
 import { BillDetailPage } from './pages/BillDetailPage';
 import { BillsPage } from './pages/BillsPage';
+import { MessagesPage } from './pages/MessagesPage';
 import { MeterSetupPage } from './pages/MeterSetupPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PropertiesPage } from './pages/PropertiesPage';
@@ -18,6 +19,7 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 import { WhatsAppSettingsPage } from './pages/WhatsAppSettingsPage';
 import { RolesPage } from './pages/RolesPage';
+import { SubscriptionPage } from './pages/SubscriptionPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
 import { TeamPage } from './pages/TeamPage';
 import { PlatformAccountPage } from './pages/platform/PlatformAccountPage';
@@ -35,7 +37,11 @@ function AdminHome() {
   const user = useAdminUser().data;
   if (user && !can(user, 'dashboard.view')) {
     const to = homeFor(user);
-    return to === '/admin' ? <ComingSoon title="Nothing to show yet" description="Your roles don't include any admin sections. Ask the account owner." /> : <Navigate to={to} replace />;
+    return to === '/admin' ? (
+      <ComingSoon title="Nothing to show yet" description="Your roles don't include any admin sections. Ask the account owner." />
+    ) : (
+      <Navigate to={to} replace />
+    );
   }
   return <DashboardPage />;
 }
@@ -68,8 +74,10 @@ export const router = createBrowserRouter([
       { path: 'bills', element: <BillsPage /> },
       { path: 'bills/:invoiceId', element: <BillDetailPage /> },
       { path: 'payments', element: <PaymentsPage /> },
+      { path: 'messages', element: <MessagesPage /> },
       { path: 'settings/billing', element: <BillingSettingsPage /> },
       { path: 'settings/whatsapp', element: <WhatsAppSettingsPage /> },
+      { path: 'settings/subscription', element: <SubscriptionPage /> },
       { path: 'team', element: <TeamPage /> },
       { path: 'team/roles', element: <RolesPage /> },
       { path: 'account', element: <AccountPage /> },
