@@ -29,6 +29,7 @@ import type {
   Wrapped,
   RebillResponse,
   SentResponse,
+  Subscription,
   TenantMessage,
 } from '@rentflow/core';
 import { ApiError, query, type ApiClient } from './client';
@@ -63,6 +64,8 @@ export function useAdminUser() {
     queryKey: adminKeys.user,
     queryFn: async () => (await orNull(api.get<{ user: AuthUser }>('/api/admin/user'), 401))?.user ?? null,
     staleTime: Infinity,
+    // Subscription ended: keep checking, so a renewal shows without reloading the page.
+    refetchInterval: (q) => (['grace', 'ended'].includes(q.state.data?.subscription?.state ?? '') ? 5 * 60_000 : false),
     retry: false,
   });
 }
@@ -340,6 +343,17 @@ function useAdminWrite<TInput, TResult = unknown>(
   return useMutation({
     mutationFn: (input: TInput) => write(api, input),
     onSuccess: () => void (includingMe ? qc.invalidateQueries({ queryKey: ['admin'] }) : refreshAdminData(qc)),
+  });
+}
+
+/* ---------- Rentflow subscription ---------- */
+
+/** The landlord's own subscription (Owners). */
+export function useSubscription() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'subscription'],
+    queryFn: () => api.get<Wrapped<Subscription>>('/api/admin/subscription').then((r) => r.data),
   });
 }
 

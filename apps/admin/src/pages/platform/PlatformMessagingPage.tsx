@@ -30,42 +30,46 @@ import {
   WhatsAppStatusBadge,
   actionsColumn,
 } from '@rentflow/ui';
+import { MessageUsage } from './MessageUsage';
 
-type Tab = 'messages' | 'whatsapp';
+type Tab = 'messages' | 'usage' | 'whatsapp';
 type Status = '' | 'failed' | 'sent' | 'delivered' | 'queued';
 type Channel = '' | 'email' | 'whatsapp' | 'sms';
 
 /** Bill emails and WhatsApp messages across every account: failures and resending, plus each landlord's WhatsApp number. */
 export function PlatformMessagingPage() {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'whatsapp' ? 'whatsapp' : 'messages';
+  const tab: Tab = params.get('tab') === 'whatsapp' ? 'whatsapp' : params.get('tab') === 'usage' ? 'usage' : 'messages';
   const stats = useDeliveryStats();
   const count = (status: string) => (stats.data?.last_24h ?? []).filter((s) => s.status === status).reduce((n, s) => n + s.count, 0);
 
   return (
     <>
       <PageHeader title="Messaging & delivery" subtitle="Bills and invitations sent by email and WhatsApp, for every account" />
-      <StatGrid label="Last 24 hours">
-        <StatCard label="Sent · 24 h" value={count('sent') + count('delivered')} />
-        <StatCard label="Delivered · 24 h" value={count('delivered')} footnote="WhatsApp confirms delivery" />
-        <StatCard label="Failed · 24 h" value={count('failed')} tone={count('failed') ? 'danger' : 'default'} />
-        <StatCard
-          label="Failed · waiting"
-          value={stats.data?.failed_total ?? '—'}
-          tone={stats.data?.failed_total ? 'warn' : 'default'}
-          footnote="Not resent yet"
-        />
-      </StatGrid>
+      {tab !== 'usage' && (
+        <StatGrid label="Last 24 hours">
+          <StatCard label="Sent · 24 h" value={count('sent') + count('delivered')} />
+          <StatCard label="Delivered · 24 h" value={count('delivered')} footnote="WhatsApp confirms delivery" />
+          <StatCard label="Failed · 24 h" value={count('failed')} tone={count('failed') ? 'danger' : 'default'} />
+          <StatCard
+            label="Failed · waiting"
+            value={stats.data?.failed_total ?? '—'}
+            tone={stats.data?.failed_total ? 'warn' : 'default'}
+            footnote="Not resent yet"
+          />
+        </StatGrid>
+      )}
       <FilterChips<Tab>
         label="Section"
         value={tab}
-        onChange={(v) => setParams(v === 'whatsapp' ? { tab: 'whatsapp' } : {}, { replace: true })}
+        onChange={(v) => setParams(v === 'messages' ? {} : { tab: v }, { replace: true })}
         options={[
           { value: 'messages', label: 'Messages' },
+          { value: 'usage', label: 'Usage & cost' },
           { value: 'whatsapp', label: 'WhatsApp numbers' },
         ]}
       />
-      {tab === 'messages' ? <Messages /> : <WhatsAppNumbers />}
+      {tab === 'messages' ? <Messages /> : tab === 'usage' ? <MessageUsage /> : <WhatsAppNumbers />}
     </>
   );
 }

@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type {
   AuditEntry,
   DeliveryStats,
+  MessageUsage,
   PageOf,
   Paginated,
   PlatformAccount,
@@ -13,6 +14,7 @@ import type {
   PlatformWhatsAppNumber,
   Role,
   SentResponse,
+  WhatsAppPrice,
 } from '@rentflow/core';
 import { query, type ApiClient } from './client';
 import { useApi } from './context';
@@ -37,7 +39,7 @@ export function usePlatformOverview() {
 
 /* ---------- Landlord accounts ---------- */
 
-export function usePlatformAccounts(filters: { search?: string; status?: string; page?: number } = {}) {
+export function usePlatformAccounts(filters: { search?: string; status?: string; subscription?: string; page?: number } = {}) {
   const api = useApi();
   return useQuery({
     queryKey: ['platform', 'accounts', filters],
@@ -61,6 +63,9 @@ export interface CreateAccountBody {
   owner_name: string;
   owner_email: string;
   owner_phone?: string | null;
+  /** Both: pays from today. Neither: free trial. */
+  subscription_price?: string | null;
+  subscription_months?: number | null;
 }
 
 export const useCreateAccount = () => usePlatformWrite((api, body: CreateAccountBody) => api.post('/api/platform/accounts', body));
@@ -86,6 +91,48 @@ export const useAccountStatus = () =>
 export const useRunAccountBilling = () =>
   usePlatformWrite((api, { id, run_date }: { id: number; run_date?: string }) =>
     api.post(`/api/platform/accounts/${id}/billing-runs`, run_date ? { run_date } : {}),
+  );
+
+/* ---------- Subscriptions ---------- */
+
+export interface SubscriptionBody {
+  price: string | null;
+  period_months: number;
+  starts_on: string;
+  ends_on: string;
+  grace_days: number;
+  is_trial: boolean;
+  note: string | null;
+}
+
+/** Set up or edit a landlord's subscription (no email). */
+export const useSaveSubscription = () =>
+  usePlatformWrite((api, { accountId, ...body }: SubscriptionBody & { accountId: number }) =>
+    api.put(`/api/platform/accounts/${accountId}/subscription`, body),
+  );
+
+export interface RenewalBody {
+  price: string;
+  starts_on: string;
+  ends_on: string;
+  /** The end date on screen, so the same renewal can't go through twice. */
+  expected_ends_on: string;
+  reference: string | null;
+  note: string | null;
+}
+
+/** The landlord paid: new dates, full access, and they're emailed. */
+export const useRenewSubscription = () =>
+  usePlatformWrite((api, { accountId, ...body }: RenewalBody & { accountId: number }) =>
+    api.post(`/api/platform/accounts/${accountId}/subscription/renewals`, body),
+  );
+
+export const useRemoveSubscription = () =>
+  usePlatformWrite((api, accountId: number) => api.delete(`/api/platform/accounts/${accountId}/subscription`));
+
+export const useResendSubscriptionNotice = () =>
+  usePlatformWrite((api, { accountId, noticeId }: { accountId: number; noticeId: number }) =>
+    api.post(`/api/platform/accounts/${accountId}/subscription/notices/${noticeId}/resend`),
   );
 
 /* ---------- Billing runs ---------- */
@@ -141,6 +188,29 @@ export function usePlatformWhatsApp() {
     queryFn: () => api.get<{ data: PlatformWhatsAppNumber[] }>('/api/platform/whatsapp-connections').then((r) => r.data),
   });
 }
+
+/** Messages sent and WhatsApp cost per landlord; month "2026-11". */
+export function useMessageUsage(month: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['platform', 'message-usage', month],
+    queryFn: () => api.get<{ data: MessageUsage }>(`/api/platform/message-usage${query({ month })}`).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useWhatsAppPrices() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['platform', 'whatsapp-prices'],
+    queryFn: () => api.get<{ data: WhatsAppPrice[] }>('/api/platform/whatsapp-prices').then((r) => r.data),
+  });
+}
+
+export const useSaveWhatsAppPrice = () =>
+  usePlatformWrite((api, body: { category: string; price: string; effective_from: string }) =>
+    api.put('/api/platform/whatsapp-prices', body),
+  );
 
 /* ---------- Built-in roles ---------- */
 

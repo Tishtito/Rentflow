@@ -19,6 +19,13 @@ export function formatKES(amount: Money | number, opts: { decimals?: 0 | 2 } = {
   return `KES ${formatAmount(amount, opts)}`;
 }
 
+/** WhatsApp costs: "$0.0040" under a dollar, "$12.35" from there. */
+export function formatUSD(amount: string | number): string {
+  const n = Number(amount);
+  const decimals = n === 0 || n >= 1 ? 2 : 4;
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+}
+
 /** Readings and quantities: "180", "5", "12.5" */
 export function formatQuantity(q: Money | number): string {
   const n = Number(q);
@@ -53,6 +60,14 @@ export function formatDateTime(iso: string): string {
 export function formatPeriod(start: string, end: string): string {
   return `${formatDate(start)} – ${formatDate(end, { year: true })}`;
 }
+
+/** Today in Nairobi, "2026-11-05". */
+export function nairobiToday(): string {
+  const { day, month, year } = nairobiParts(new Date().toISOString());
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export const whatsAppCategoryLabel = { utility: 'Utility', marketing: 'Marketing' } as const;
 
 export const channelLabel = { sms: 'SMS', whatsapp: 'WhatsApp', email: 'Email' } as const;
 

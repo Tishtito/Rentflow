@@ -23,6 +23,7 @@ import {
 } from '@rentflow/ui';
 import { AccountEditPanel } from './AccountPanels';
 import { ActivityTable } from './ActivityTable';
+import { SubscriptionCard } from './SubscriptionCard';
 import { openAccount } from './openAccount';
 
 type Team = PlatformAccountDetail['team'][number];
@@ -89,6 +90,8 @@ export function PlatformAccountPage() {
           tone={failed ? 'danger' : 'default'}
         />
       </StatGrid>
+
+      <SubscriptionCard account={a} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
