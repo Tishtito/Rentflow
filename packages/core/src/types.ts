@@ -493,6 +493,75 @@ export interface AuthUser {
   /** Permission names (see PermissionName); super admins get ["*"]. */
   permissions: string[];
   is_owner: boolean;
+  /** The account's Rentflow subscription; null for super admins. */
+  subscription?: SubscriptionSummary | null;
+}
+
+/* ---------- Landlord subscriptions ---------- */
+
+/** none = not limited; grace = ended, still full access; ended = view only. */
+export type SubscriptionState = 'none' | 'trial' | 'active' | 'grace' | 'ended';
+
+export interface SubscriptionSummary {
+  state: SubscriptionState;
+  /** Last day covered. */
+  ends_on: ISODate | null;
+  view_only_from: ISODate | null;
+  /** Negative once it has ended. */
+  days_left: number | null;
+  ending_soon: boolean;
+}
+
+export interface SubscriptionRenewal {
+  id: number;
+  price: Money;
+  starts_on: ISODate;
+  ends_on: ISODate;
+  reference: string | null;
+  renewed_at: ISODateTime;
+}
+
+/** GET /api/admin/subscription (Owners) */
+export interface Subscription extends SubscriptionSummary {
+  price: Money | null;
+  period_months: number | null;
+  renewals: SubscriptionRenewal[];
+}
+
+export interface SubscriptionChange {
+  id: number;
+  type: 'trial' | 'set' | 'edited' | 'renewed' | 'removed';
+  price: Money | null;
+  starts_on: ISODate | null;
+  ends_on: ISODate | null;
+  reference: string | null;
+  note: string | null;
+  by: string | null;
+  created_at: ISODateTime;
+}
+
+export interface SubscriptionNotice {
+  id: number;
+  type: string;
+  ends_on: ISODate;
+  status: 'queued' | 'sent' | 'failed' | 'skipped';
+  sent_to: string[];
+  error: string | null;
+  sent_at: ISODateTime | null;
+  created_at: ISODateTime;
+}
+
+/** The subscription part of GET /api/platform/accounts/{id} */
+export interface PlatformSubscription extends SubscriptionSummary {
+  price: Money | null;
+  period_months: number | null;
+  starts_on: ISODate | null;
+  grace_days: number | null;
+  is_trial: boolean;
+  next_period: { starts_on: ISODate; ends_on: ISODate } | null;
+  leases_behind: number;
+  history: SubscriptionChange[];
+  notices: SubscriptionNotice[];
 }
 
 /** Everything a role can allow (backend App\Enums\Permission). */
@@ -568,6 +637,7 @@ export interface PlatformAccount {
   team_count: number;
   last_billing_run: { run_date: ISODate; status: BillingRunStatus; invoices_created: number; leases_skipped: number } | null;
   whatsapp_status: WhatsAppStatus | null;
+  subscription: SubscriptionSummary;
   created_at: ISODateTime;
 }
 
@@ -606,6 +676,7 @@ export interface PlatformAccountDetail {
     leases_skipped: number;
     finished_at: ISODateTime | null;
   }>;
+  subscription: PlatformSubscription;
   deliveries_7d: Array<{ channel: Channel; status: DeliveryStatus; count: number }>;
   whatsapp: {
     status: WhatsAppStatus;
@@ -629,6 +700,9 @@ export interface PlatformOverview {
     failed_deliveries: number;
     billing_runs_with_problems_7d: number;
     whatsapp_disabled: number;
+    subscriptions_ending_soon: number;
+    subscriptions_grace: number;
+    subscriptions_ended: number;
     failed_jobs: number;
   };
   recent_activity: AuditEntry[];
@@ -677,6 +751,34 @@ export interface PlatformWhatsAppNumber {
   updated_at: ISODateTime;
   sent_7d: number;
   failed_7d: number;
+}
+
+/** GET /api/platform/message-usage: one landlord's month. Costs are decimal strings. */
+export interface MessageUsageRow {
+  account_id: number;
+  account_name: string;
+  account_status: 'active' | 'suspended' | 'closed';
+  email: number;
+  whatsapp: number;
+  /** USD: WhatsApp messages × the price list. */
+  estimated_cost: string;
+  whatsapp_connected: boolean;
+  /** What Meta says, in the landlord's Meta currency. `error` = why the latest fetch failed. */
+  reported: { cost: string | null; currency: string | null; error: string | null; fetched_at: ISODateTime | null } | null;
+}
+
+export interface MessageUsage {
+  month: string;
+  totals: { email: number; whatsapp: number; estimated_cost: string; reported_cost: string | null };
+  accounts: MessageUsageRow[];
+}
+
+/** GET /api/platform/whatsapp-prices */
+export interface WhatsAppPrice {
+  category: 'utility' | 'marketing';
+  current: string | null;
+  /** Newest first. */
+  history: { price: string; effective_from: ISODate }[];
 }
 
 /** GET /api/platform/admins */

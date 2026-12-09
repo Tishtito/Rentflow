@@ -23,6 +23,18 @@ export function PlatformOverviewPage() {
       to: '/platform/billing-runs?problems=1',
       text: `${a.billing_runs_with_problems_7d} billing run${a.billing_runs_with_problems_7d === 1 ? '' : 's'} with skipped leases or errors this week`,
     },
+    a.subscriptions_ended > 0 && {
+      to: '/platform/accounts?subscription=ended',
+      text: `${a.subscriptions_ended} landlord${a.subscriptions_ended === 1 ? '' : 's'} view only (subscription ended)`,
+    },
+    a.subscriptions_grace > 0 && {
+      to: '/platform/accounts?subscription=grace',
+      text: `${a.subscriptions_grace} subscription${a.subscriptions_grace === 1 ? '' : 's'} ended, in grace`,
+    },
+    a.subscriptions_ending_soon > 0 && {
+      to: '/platform/accounts?subscription=ending_soon',
+      text: `${a.subscriptions_ending_soon} subscription${a.subscriptions_ending_soon === 1 ? '' : 's'} ending soon`,
+    },
     a.whatsapp_disabled > 0 && {
       to: '/platform/messaging?tab=whatsapp',
       text: `${a.whatsapp_disabled} WhatsApp number${a.whatsapp_disabled === 1 ? '' : 's'} disconnected`,

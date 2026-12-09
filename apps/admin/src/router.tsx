@@ -19,6 +19,7 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 import { WhatsAppSettingsPage } from './pages/WhatsAppSettingsPage';
 import { RolesPage } from './pages/RolesPage';
+import { SubscriptionPage } from './pages/SubscriptionPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
 import { TeamPage } from './pages/TeamPage';
 import { PlatformAccountPage } from './pages/platform/PlatformAccountPage';
@@ -76,6 +77,7 @@ export const router = createBrowserRouter([
       { path: 'messages', element: <MessagesPage /> },
       { path: 'settings/billing', element: <BillingSettingsPage /> },
       { path: 'settings/whatsapp', element: <WhatsAppSettingsPage /> },
+      { path: 'settings/subscription', element: <SubscriptionPage /> },
       { path: 'team', element: <TeamPage /> },
       { path: 'team/roles', element: <RolesPage /> },
       { path: 'account', element: <AccountPage /> },

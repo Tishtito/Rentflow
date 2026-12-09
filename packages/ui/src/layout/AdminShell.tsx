@@ -5,6 +5,7 @@ import {
   BellIcon,
   CardIcon,
   ChevronDownIcon,
+  ClockIcon,
   CloseIcon,
   DashboardIcon,
   GaugeIcon,
@@ -26,6 +27,8 @@ export interface NavItem {
   end?: boolean;
   /** Shown only to users with ANY of these permissions (the app filters with can()). */
   permissions?: string[];
+  /** Shown only to account Owners (and super admins). */
+  ownerOnly?: boolean;
 }
 
 export const landlordNav: NavItem[] = [
@@ -44,6 +47,7 @@ export const landlordNav: NavItem[] = [
   },
   { to: '/admin/settings/whatsapp', label: 'WhatsApp', icon: BellIcon, permissions: ['whatsapp.manage'] },
   { to: '/admin/team', label: 'Team & roles', icon: TeamIcon, permissions: ['team.view'] },
+  { to: '/admin/settings/subscription', label: 'Subscription', icon: ClockIcon, ownerOnly: true },
 ];
 
 export const superAdminNav: NavItem[] = [
@@ -74,6 +78,7 @@ export function AdminShell({
   userTo,
   onLogout,
   bottomNav,
+  banner,
   children,
 }: {
   nav: NavItem[];
@@ -85,6 +90,7 @@ export function AdminShell({
   userTo?: string; // makes the name a link to "your account" (change password)
   onLogout?: () => void;
   bottomNav?: ReactNode;
+  banner?: ReactNode; // above every page, e.g. the subscription notice
   children?: ReactNode; // defaults to <Outlet/>
 }) {
   const isSuper = variant === 'super';
@@ -234,6 +240,7 @@ export function AdminShell({
             : 'pb-[calc(48px+env(safe-area-inset-bottom))]',
         )}
       >
+        {banner}
         {children ?? <Outlet />}
       </main>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount, formatDate, formatDateTime, formatKES, formatPeriod, toCents } from './format';
+import { formatAmount, formatDate, formatDateTime, formatKES, formatPeriod, formatUSD, toCents } from './format';
 
 describe('money', () => {
   it('converts decimal strings to integer cents without float drift', () => {
@@ -19,6 +19,14 @@ describe('money', () => {
     expect(formatKES('19500.00')).toBe('KES 19,500');
     expect(formatAmount('2400.5')).toBe('2,400.50');
     expect(formatAmount('15000', { decimals: 2 })).toBe('15,000.00');
+  });
+});
+
+describe('formatUSD', () => {
+  it('shows fractions of a cent under a dollar', () => {
+    expect(formatUSD('0.004000')).toBe('$0.0040');
+    expect(formatUSD('0.000000')).toBe('$0.00');
+    expect(formatUSD('1234.567000')).toBe('$1,234.57');
   });
 });
 

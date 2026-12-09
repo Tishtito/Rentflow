@@ -21,4 +21,6 @@ export const api = createApiClient({
   tokenStore: tokenMode ? secureTokenStore('rentflow.admin.token') : undefined,
   // Session/token expired or logged out elsewhere: forget who's logged in; RequireAuth redirects to login.
   onUnauthorized: () => queryClient.setQueryData(adminKeys.user, null),
+  // Subscription ended while working: fetch the user again so the banner explains why.
+  onSubscriptionEnded: () => void queryClient.invalidateQueries({ queryKey: adminKeys.user }),
 });

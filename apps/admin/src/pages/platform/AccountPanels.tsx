@@ -7,7 +7,16 @@ import { fieldErrors, formMessage } from '../../errors';
 /** New landlord account; the owner gets an email to set their password. */
 export function AccountCreatePanel({ onClose }: { onClose: () => void }) {
   const create = useCreateAccount();
-  const [f, setF] = useState({ business_name: '', email: '', phone: '', owner_name: '', owner_email: '', owner_phone: '' });
+  const [f, setF] = useState({
+    business_name: '',
+    email: '',
+    phone: '',
+    owner_name: '',
+    owner_email: '',
+    owner_phone: '',
+    subscription_price: '',
+    subscription_months: '',
+  });
   const errors = fieldErrors(create.error);
   const message = formMessage(create.error, Object.keys(f));
   const field = (k: keyof typeof f) => ({
@@ -23,7 +32,14 @@ export function AccountCreatePanel({ onClose }: { onClose: () => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate(
-            { ...f, email: f.email || null, phone: f.phone || null, owner_phone: f.owner_phone || null },
+            {
+              ...f,
+              email: f.email || null,
+              phone: f.phone || null,
+              owner_phone: f.owner_phone || null,
+              subscription_price: f.subscription_price || null,
+              subscription_months: f.subscription_months ? Number(f.subscription_months) : null,
+            },
             { onSuccess: onClose },
           );
         }}
@@ -39,6 +55,12 @@ export function AccountCreatePanel({ onClose }: { onClose: () => void }) {
         <TextField label="Full name" required {...field('owner_name')} />
         <TextField label="Email" type="email" required hint="Their login" {...field('owner_email')} />
         <TextField label="Phone" type="tel" placeholder="07XX XXX XXX" {...field('owner_phone')} />
+        <Eyebrow>Subscription</Eyebrow>
+        <div className="grid grid-cols-2 gap-3">
+          <TextField label="Price (KES)" inputMode="decimal" numeric {...field('subscription_price')} />
+          <TextField label="Months" inputMode="numeric" numeric {...field('subscription_months')} />
+        </div>
+        <span className="text-xs text-muted">Leave both empty for a 30-day free trial. Otherwise it starts today.</span>
         <Button type="submit" variant="primary" size="lg" disabled={create.isPending}>
           {create.isPending ? 'Creating…' : 'Create account & invite owner'}
         </Button>
@@ -99,7 +121,9 @@ export function AccountEditPanel({ account, onClose }: { account: PlatformAccoun
           <TextField label="Due after (days)" inputMode="numeric" numeric required {...field('payment_due_days')} />
           <TextField label="Bill prefix" required {...field('invoice_prefix')} />
         </div>
-        <span className="text-xs text-muted">A new billing day moves each lease&apos;s next bill to the first new billing day after it.</span>
+        <span className="text-xs text-muted">
+          A new billing day moves each lease&apos;s next bill to the first new billing day after it.
+        </span>
         <Button type="submit" variant="primary" size="lg" disabled={update.isPending}>
           {update.isPending ? 'Saving…' : 'Save changes'}
         </Button>
