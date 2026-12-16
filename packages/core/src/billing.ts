@@ -8,7 +8,8 @@
  *  - Changing the day for a let unit moves its next bill to the first new billing day on or after the old
  *    one; that bill also charges the days in between (gapRent, same ÷ 30 rule).
  *  - Move-in rent = monthly rent × days(move-in → next billing day) ÷ 30, rounded to the shilling,
- *    never more than a month; moving in ON the billing day = a full month.
+ *    never more than a month; moving in ON the billing day = a full month. The landlord can choose a full
+ *    month's rent for those same days instead; the next bill is still on the next billing day.
  *
  * Dates are ISO strings (YYYY-MM-DD) handled as calendar days (no time zones involved).
  */
@@ -48,14 +49,17 @@ export function daysBetween(from: string, to: string): number {
 export interface MoveInRent {
   periodStart: string; // move-in date
   periodEnd: string; // day before the first billing date
-  days: number; // days charged (30 when moving in on the billing day)
+  days: number; // days covered (30 when moving in on the billing day)
   amountCents: number;
   fullMonth: boolean;
   firstBillingDate: string;
 }
 
-/** Rent on the move-in bill, in cents (rounded to the whole shilling). */
-export function moveInRent(monthlyRentCents: number, moveInDate: string, billingDay: number): MoveInRent {
+/** How a new tenant's first rent is charged (leases.move_in_billing), chosen at each move-in. */
+export type MoveInBilling = 'prorated' | 'full_month';
+
+/** Rent on the move-in bill, in cents (rounded to the whole shilling); chargeFullMonth = the whole month's rent for those days. */
+export function moveInRent(monthlyRentCents: number, moveInDate: string, billingDay: number, chargeFullMonth = false): MoveInRent {
   const start = iso(parse(moveInDate));
   const firstBillingDate = nextBillingDateAfter(start, billingDay);
   const periodEnd = iso(fromDayNumber(dayNumber(parse(firstBillingDate)) - 1));
@@ -65,7 +69,14 @@ export function moveInRent(monthlyRentCents: number, moveInDate: string, billing
   }
 
   const days = daysBetween(start, firstBillingDate);
-  return { periodStart: start, periodEnd, days, amountCents: prorate(monthlyRentCents, days), fullMonth: false, firstBillingDate };
+  return {
+    periodStart: start,
+    periodEnd,
+    days,
+    amountCents: chargeFullMonth ? monthlyRentCents : prorate(monthlyRentCents, days),
+    fullMonth: chargeFullMonth,
+    firstBillingDate,
+  };
 }
 
 /** The day a unit bills on: its own, else its property's, else the account's. */

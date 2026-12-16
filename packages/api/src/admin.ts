@@ -19,6 +19,7 @@ import type {
   Paginated,
   Payment,
   PermissionGroup,
+  MoveInBilling,
   Role,
   SetupProgress,
   TeamMember,
@@ -495,6 +496,8 @@ export interface MoveInBody {
     opening_balance?: string;
     existing?: boolean;
     first_bill_date?: string;
+    /** New tenants only (required): the rent on the move-in bill. */
+    move_in_billing?: MoveInBilling;
   };
   opening_readings: Record<number, string>;
 }

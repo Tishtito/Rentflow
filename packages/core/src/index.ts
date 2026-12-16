@@ -9,11 +9,13 @@ export {
   PRORATION_DAYS,
   billingDateOnOrAfter,
   billingDayChange,
+  daysBetween,
   effectiveBillingDay,
   gapRent,
   moveInRent,
   nextBillingDateAfter,
   ordinal,
+  type MoveInBilling,
   type MoveInRent,
   type RentGap,
 } from './billing';

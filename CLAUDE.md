@@ -144,7 +144,7 @@ Icons: `packages/ui/src/icons.tsx` (stroke SVGs, `currentColor`, aria-hidden).
   **Meter readings** (`/admin/readings` and the phone screen `/caretaker/readings`), Payments, Bill detail, WhatsApp settings;
   tenant login (with "Which home?"), **accept invitation** (`/invite/:token`), logout, profile.
 - **Billing rules** mirror the backend in `packages/core/src/billing.ts` (`moveInRent`, `nextBillingDateAfter`; the move-in
-  panel previews the move-in bill with it). Change the backend's `BillingCalendar` first, then this, and both tests.
+  panel previews the move-in bill with it; a new tenant's first rent must be chosen: remaining days or full month, `move_in_billing`). Change the backend's `BillingCalendar` first, then this, and both tests.
 - **Meter readings** (`/admin/readings`): Table view (`ReadingsTable`: every meter, reading date, filters, live usage via
   `readingUsage()` in core, save all) or One by one (`MeterReadingCard`, also the caretaker phone screen); reading history +
   correction in `panels/MeterHistoryPanel.tsx`. **Meter setup** (`/admin/properties/:id/meters`, `MeterSetupPage`): units ×
