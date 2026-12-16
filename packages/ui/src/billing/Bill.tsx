@@ -1,6 +1,7 @@
+import { Fragment } from 'react';
 import { cn } from '@rentflow/core';
 import { formatAmount, formatDate, formatDateTime, formatPeriod, formatQuantity, channelLabel, toCents } from '@rentflow/core';
-import type { Invoice, InvoiceItem, NotificationDelivery, StatementLine } from '@rentflow/core';
+import type { Invoice, InvoiceItem, NotificationDelivery, PaymentInstructions, StatementLine } from '@rentflow/core';
 import { DeliveryStatusBadge } from '../primitives/Badge';
 import { Card } from '../primitives/Card';
 
@@ -110,16 +111,35 @@ export function BillTotals({ invoice }: { invoice: Invoice }) {
   );
 }
 
+/** "How to pay" on the admin bill, as the tenant's email and PDF show it. */
+function PaymentInstructionsBlock({ instructions }: { instructions: PaymentInstructions }) {
+  return (
+    <section aria-label="How to pay" className="flex flex-col gap-3 rounded-md bg-canvas px-[18px] py-4 text-sm">
+      <span className="font-semibold">How to pay</span>
+      {instructions.methods.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {instructions.methods.map((method) => (
+            <div key={method.key} className="flex min-w-0 flex-col gap-1">
+              <span className="font-medium">{method.title}</span>
+              <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+                {method.lines.map((line) => (
+                  <Fragment key={line.label}>
+                    <dt className="text-muted">{line.label}</dt>
+                    <dd className="num m-0 break-words">{line.value}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+      )}
+      {instructions.note && <p className="m-0 whitespace-pre-line text-subtle">{instructions.note}</p>}
+    </section>
+  );
+}
+
 /** The whole printable bill card (admin Bill detail). */
-export function BillDocument({
-  invoice,
-  paybill,
-  caretakerPhone,
-}: {
-  invoice: Invoice;
-  paybill?: string; // M-Pesa paybill; the pay line is hidden until the account has one
-  caretakerPhone?: string;
-}) {
+export function BillDocument({ invoice, caretakerPhone }: { invoice: Invoice; caretakerPhone?: string }) {
   // A bill is named for the month its period starts (billing day → day before the next).
   const monthName = new Date(`${invoice.period_start}T00:00:00+03:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   return (
@@ -152,16 +172,10 @@ export function BillDocument({
         <BillTotals invoice={invoice} />
       </div>
 
-      {(paybill || caretakerPhone) && (
-        <div className="flex flex-wrap justify-between gap-3 rounded-md bg-canvas px-[18px] py-4 text-sm">
-          {paybill && (
-            <span>
-              <strong className="font-semibold">Pay via M-Pesa</strong> · Paybill {paybill} · Account{' '}
-              <span className="num font-semibold">{invoice.unit?.unit_number}</span>
-            </span>
-          )}
-          {caretakerPhone && <span className="text-muted">Questions? Call the caretaker on {caretakerPhone}</span>}
-        </div>
+      {invoice.payment_instructions && <PaymentInstructionsBlock instructions={invoice.payment_instructions} />}
+
+      {caretakerPhone && (
+        <div className="rounded-md bg-canvas px-[18px] py-4 text-sm text-muted">Questions? Call the caretaker on {caretakerPhone}</div>
       )}
     </article>
   );

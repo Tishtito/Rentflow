@@ -44,6 +44,22 @@ export interface User {
 
 export type PropertyStatus = 'active' | 'inactive';
 
+/** How tenants of a property pay, as the landlord enters it. A method left out or null isn't used. */
+export interface PaymentDetails {
+  /** account: each tenant's house number, or one fixed account_number for everyone. */
+  paybill?: { number: string; account: 'house' | 'fixed'; account_number?: string } | null;
+  till?: { number: string; name?: string } | null;
+  phone?: { number: string; name?: string } | null;
+  bank?: { bank: string; branch?: string; account_name: string; account_number: string } | null;
+  note?: string | null;
+}
+
+/** The same, worded for one house by the API (App\Support\PaymentInstructions). */
+export interface PaymentInstructions {
+  methods: Array<{ key: string; title: string; lines: Array<{ label: string; value: string; copy: boolean }> }>;
+  note: string | null;
+}
+
 export interface Property {
   id: number;
   name: string;
@@ -63,6 +79,8 @@ export interface Property {
   billing_day?: number | null;
   /** The day its units bill on unless they have their own. */
   effective_billing_day?: number;
+  /** null = not set. */
+  payment_details?: PaymentDetails | null;
 }
 
 export interface Meter {
@@ -206,6 +224,8 @@ export interface Invoice {
   items?: InvoiceItem[];
   tenant?: Pick<Tenant, 'id' | 'full_name' | 'phone' | 'email'>;
   unit?: Pick<Unit, 'id' | 'unit_number'> & { property_name: string };
+  /** How to pay (one bill only, not lists); null when the property has no payment details. */
+  payment_instructions?: PaymentInstructions | null;
   /** Every time the bill was sent (GET /api/admin/invoices/{id}), newest first. */
   deliveries?: NotificationDelivery[];
   sent_at?: ISODateTime | null;
@@ -838,6 +858,8 @@ export interface PortalHomeEntry {
   next_billing_date: ISODate | null;
   /** Running balance: positive = owes, negative = credit. */
   balance: Money;
+  /** How to pay for this home; null when the landlord hasn't entered it. */
+  payment_instructions?: PaymentInstructions | null;
   /** With its items; null before the first bill. */
   latest_invoice: Invoice | null;
 }

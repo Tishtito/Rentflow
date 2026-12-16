@@ -3,7 +3,18 @@ import { Link, useParams } from 'react-router-dom';
 import { FileQuestion, Receipt } from 'lucide-react';
 import { formatAmount, formatDate, formatKES, formatPeriod, toCents, type Invoice } from '@rentflow/core';
 import { ApiError, usePortalInvoice, usePortalInvoices } from '@rentflow/api';
-import { GlassCard, GlassEmpty, GlassError, GlassLoading, GlassPager, InvoicePill, ListRow, TenantBillCard, glassLink } from '@rentflow/ui';
+import {
+  GlassCard,
+  GlassEmpty,
+  GlassError,
+  GlassLoading,
+  GlassPager,
+  HowToPayCard,
+  InvoicePill,
+  ListRow,
+  TenantBillCard,
+  glassLink,
+} from '@rentflow/ui';
 import { PortalPage } from '../PortalLayout';
 import { useBillDownload } from './bills';
 
@@ -37,7 +48,9 @@ export function BillsPage() {
         <>
           {groups.map(([year, list]) => (
             <section key={year} aria-label={year} className="flex flex-col gap-2">
-              {groups.length > 1 && <h2 className="m-0 px-1 pt-1 text-xs font-semibold uppercase tracking-[.08em] text-glass-muted">{year}</h2>}
+              {groups.length > 1 && (
+                <h2 className="m-0 px-1 pt-1 text-xs font-semibold uppercase tracking-[.08em] text-glass-muted">{year}</h2>
+              )}
               {list.map((bill) => (
                 <GlassCard key={bill.id} className="p-1.5">
                   <ListRow
@@ -103,6 +116,9 @@ export function BillPage() {
               <p className="m-0 text-[15px] text-glass-sage">This bill is paid. Thank you!</p>
             )}
           </GlassCard>
+          {toCents(bill.data.balance_remaining) > 0 && bill.data.payment_instructions && (
+            <HowToPayCard instructions={bill.data.payment_instructions} />
+          )}
           <TenantBillCard invoice={bill.data} onDownload={() => download(bill.data)} />
         </>
       )}
