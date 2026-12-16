@@ -1,12 +1,25 @@
+import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { CreditCard, House, Receipt, User } from 'lucide-react';
 import { formatDate, formatKES, toCents, type PortalHomeEntry } from '@rentflow/core';
 import { usePortalHome, useTenant } from '@rentflow/api';
-import { AmountDueCard, GlassAvatar, GlassCard, GlassError, GlassLoading, IconCircle, TenantBillCard, glassLink, type GlassIcon } from '@rentflow/ui';
+import {
+  AmountDueCard,
+  GlassAvatar,
+  GlassCard,
+  GlassError,
+  GlassLoading,
+  HowToPayCard,
+  IconCircle,
+  TenantBillCard,
+  glassLink,
+  type GlassIcon,
+} from '@rentflow/ui';
 import { useBillDownload } from './bills';
 import { PaymentRow } from './PaymentsPage';
 
-const homeLabel = (h: PortalHomeEntry) => (h.unit_number ? `House ${h.unit_number}${h.property_name ? `, ${h.property_name}` : ''}` : undefined);
+const homeLabel = (h: PortalHomeEntry) =>
+  h.unit_number ? `House ${h.unit_number}${h.property_name ? `, ${h.property_name}` : ''}` : undefined;
 
 const quickActions: Array<{ to: string; label: string; icon: GlassIcon }> = [
   { to: '/bills', label: 'Bills', icon: Receipt },
@@ -47,22 +60,29 @@ export function HomePage() {
           </GlassCard>
         ) : (
           <>
-            {homes.map((h) =>
-              h.latest_invoice ? (
-                <AmountDueCard key={h.lease_id} invoice={h.latest_invoice} balance={h.balance} home={homes.length > 1 ? homeLabel(h) : undefined} />
-              ) : (
-                <GlassCard key={h.lease_id} strong className="flex items-center gap-3 p-5">
-                  <IconCircle icon={House} tone="sage" />
-                  <span className="flex flex-col gap-0.5">
-                    <h2 className="m-0 text-[17px] font-semibold">{homeLabel(h) ?? 'Your home'}</h2>
-                    <span className="num text-sm text-glass-muted">
-                      {toCents(h.balance) > 0 ? `You owe ${formatKES(h.balance)}. ` : ''}
-                      {h.next_billing_date ? `Your next bill comes on ${formatDate(h.next_billing_date)}.` : 'No bills yet.'}
-                    </span>
-                  </span>
-                </GlassCard>
-              ),
-            )}
+            {homes.map((h) => {
+              const home = homes.length > 1 ? homeLabel(h) : undefined;
+              const pay = toCents(h.balance) > 0 ? h.payment_instructions : null; // nothing owed: nothing to pay
+              return (
+                <Fragment key={h.lease_id}>
+                  {h.latest_invoice ? (
+                    <AmountDueCard invoice={h.latest_invoice} balance={h.balance} home={home} canSeeHowToPay={!!pay} />
+                  ) : (
+                    <GlassCard strong className="flex items-center gap-3 p-5">
+                      <IconCircle icon={House} tone="sage" />
+                      <span className="flex flex-col gap-0.5">
+                        <h2 className="m-0 text-[17px] font-semibold">{homeLabel(h) ?? 'Your home'}</h2>
+                        <span className="num text-sm text-glass-muted">
+                          {toCents(h.balance) > 0 ? `You owe ${formatKES(h.balance)}. ` : ''}
+                          {h.next_billing_date ? `Your next bill comes on ${formatDate(h.next_billing_date)}.` : 'No bills yet.'}
+                        </span>
+                      </span>
+                    </GlassCard>
+                  )}
+                  {pay && <HowToPayCard instructions={pay} home={home} />}
+                </Fragment>
+              );
+            })}
 
             <nav aria-label="Shortcuts" className="grid grid-cols-3 gap-3">
               {quickActions.map(({ to, label, icon }) => (

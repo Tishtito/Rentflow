@@ -14,6 +14,7 @@ export * from './billing/ChargeRates';
 export * from './payments/Payments';
 export * from './readings/MeterReadingCard';
 export * from './dashboard/Dashboard';
+export * from './tenant/HowToPayCard';
 export * from './tenant/TenantPortal';
 export * from './units/MoveInPanel';
 export * from './auth/AuthScene';

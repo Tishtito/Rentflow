@@ -3,8 +3,9 @@ import { useAccount, useCaretakers, useSaveProperty } from '@rentflow/api';
 import { ordinal, type Property } from '@rentflow/core';
 import { Button, Notice, SelectField, SidePanel, TextAreaField, TextField } from '@rentflow/ui';
 import { fieldErrors, formMessage } from '../errors';
+import { PaymentDetailsFields, paymentBody, paymentForm } from './PaymentDetailsFields';
 
-const fields = ['name', 'code', 'address', 'town', 'county', 'caretaker_id', 'status', 'notes', 'billing_day'];
+const fields = ['name', 'code', 'address', 'town', 'county', 'caretaker_id', 'status', 'notes', 'billing_day', 'payment_details'];
 
 /** "Account default (5th)", then 1st – 28th. */
 export const billingDayOptions = (inheritedLabel: string) => [
@@ -29,12 +30,17 @@ export function PropertyPanel({ property, onClose, onSaved }: { property?: Prope
     notes: property?.notes ?? '',
     billing_day: property?.billing_day ? String(property.billing_day) : '',
   });
+  const [payment, setPayment] = useState(() => paymentForm(property?.payment_details));
   const errors = fieldErrors(save.error);
   const message = formMessage(save.error, fields);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   return (
-    <SidePanel title={property ? 'Edit property' : 'Add property'} subtitle={property ? property.name : 'A building or plot with units'} onClose={onClose}>
+    <SidePanel
+      title={property ? 'Edit property' : 'Add property'}
+      subtitle={property ? property.name : 'A building or plot with units'}
+      onClose={onClose}
+    >
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -51,6 +57,7 @@ export function PropertyPanel({ property, onClose, onSaved }: { property?: Prope
               status: form.status === 'inactive' ? 'inactive' : 'active',
               notes: form.notes.trim() || null,
               billing_day: form.billing_day ? Number(form.billing_day) : null,
+              payment_details: paymentBody(payment),
             },
             { onSuccess: () => (onSaved ?? onClose)() },
           );
@@ -86,6 +93,7 @@ export function PropertyPanel({ property, onClose, onSaved }: { property?: Prope
           error={errors.billing_day}
           options={billingDayOptions(`Account default (${ordinal(accountDay)})`)}
         />
+        <PaymentDetailsFields value={payment} onChange={setPayment} errors={errors} />
         {property && (
           <SelectField
             label="Status"
@@ -98,7 +106,13 @@ export function PropertyPanel({ property, onClose, onSaved }: { property?: Prope
             ]}
           />
         )}
-        <TextAreaField label="Notes" hint="Only your team sees these, e.g. gate codes or the water company account" value={form.notes} onChange={set('notes')} error={errors.notes} />
+        <TextAreaField
+          label="Notes"
+          hint="Only your team sees these, e.g. gate codes or the water company account"
+          value={form.notes}
+          onChange={set('notes')}
+          error={errors.notes}
+        />
         <Button type="submit" variant="primary" size="lg" disabled={save.isPending}>
           {save.isPending ? 'Saving…' : property ? 'Save changes' : 'Add property'}
         </Button>

@@ -23,6 +23,7 @@ import type {
   Role,
   SetupProgress,
   TeamMember,
+  PaymentDetails,
   PaymentMethod,
   Property,
   Unit,
@@ -444,6 +445,8 @@ export interface PropertyBody {
   notes?: string | null;
   /** 1–28; null = the account's billing day. */
   billing_day?: number | null;
+  /** Replaced as a whole; null clears it, omit to leave unchanged. */
+  payment_details?: PaymentDetails | null;
 }
 
 /** Add (no id) or edit a property. */

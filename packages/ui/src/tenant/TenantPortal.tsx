@@ -19,22 +19,20 @@ function StatChip({ label, value, tone }: { label: string; value: string; tone?:
 /**
  * Hero glass card: what the tenant owes now (the lease balance), the bill's due date (coral when
  * overdue), this bill / arrears / paid-so-far chips, and the pay button. Without `onPay` (no M-Pesa
- * yet) it says to pay the landlord as usual. `home` labels the card when the tenant has more than one.
+ * yet) it points to the payment details below, or says to pay the landlord as usual. `home` labels the card when the tenant has more than one.
  */
 export function AmountDueCard({
   invoice,
   balance,
   home,
-  paybill,
-  accountRef,
+  canSeeHowToPay,
   onPay,
   paying,
 }: {
   invoice: Invoice;
   balance: string; // lease balance (may differ from invoice total after part payments)
   home?: string; // "House 7-7, Kims Apartments"
-  paybill?: string;
-  accountRef?: string;
+  canSeeHowToPay?: boolean; // a HowToPayCard follows, so don't say "the usual way"
   onPay?: () => void; // M-Pesa STK push
   paying?: boolean;
 }) {
@@ -43,7 +41,10 @@ export function AmountDueCard({
   const settled = toCents(balance) <= 0;
   return (
     <GlassCard strong aria-labelledby={id} className="relative flex flex-col gap-4 overflow-hidden p-[22px]">
-      <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-glass-sage/25 blur-3xl" />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-glass-sage/25 blur-3xl"
+      />
       <div className="relative flex items-start justify-between gap-3">
         <h2 id={id} className="m-0 flex flex-col gap-0.5 text-sm font-medium text-glass-muted">
           {settled ? 'All paid up' : 'Amount due'}
@@ -59,7 +60,9 @@ export function AmountDueCard({
       </div>
       <p className="relative m-0 flex items-baseline gap-2">
         <span className="text-base font-medium text-glass-muted">KES</span>
-        <span className="num text-[42px] font-semibold leading-none tracking-tight">{formatAmount(Math.max(0, toCents(balance) / 100))}</span>
+        <span className="num text-[42px] font-semibold leading-none tracking-tight">
+          {formatAmount(Math.max(0, toCents(balance) / 100))}
+        </span>
       </p>
       {!settled && (
         <div className="relative flex flex-wrap gap-2">
@@ -70,20 +73,15 @@ export function AmountDueCard({
       )}
       {!settled &&
         (onPay ? (
-          <>
-            <GlassButton onClick={onPay} loading={paying} className="relative w-full">
-              {paying ? 'Check your phone…' : 'Pay with M-Pesa'}
-            </GlassButton>
-            {paybill && (
-              <span className="relative text-center text-[13px] text-glass-muted">
-                Or Paybill {paybill} · Account {accountRef}
-              </span>
-            )}
-          </>
+          <GlassButton onClick={onPay} loading={paying} className="relative w-full">
+            {paying ? 'Check your phone…' : 'Pay with M-Pesa'}
+          </GlassButton>
         ) : (
           <p className="relative m-0 flex gap-2 text-[13px] leading-snug text-glass-muted">
             <Info size={16} strokeWidth={1.75} className="mt-px shrink-0" aria-hidden="true" />
-            Pay your landlord the usual way; payments show here once they record them.
+            {canSeeHowToPay
+              ? 'See how to pay below. Payments show here once your landlord records them.'
+              : 'Pay your landlord the usual way; payments show here once they record them.'}
           </p>
         ))}
     </GlassCard>
@@ -110,7 +108,9 @@ export function TenantBillCard({ invoice, onDownload }: { invoice: Invoice; onDo
         <h2 id={id} className="m-0 text-[17px] font-semibold">
           {month} bill
         </h2>
-        <span className="text-[13px] text-glass-muted">{formatPeriod(invoice.period_start, invoice.period_end).replace(/ \d{4}$/, '')}</span>
+        <span className="text-[13px] text-glass-muted">
+          {formatPeriod(invoice.period_start, invoice.period_end).replace(/ \d{4}$/, '')}
+        </span>
       </div>
       {(invoice.items ?? []).map((it) => (
         <LineItemRow
