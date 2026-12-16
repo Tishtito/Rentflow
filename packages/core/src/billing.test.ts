@@ -32,6 +32,20 @@ describe('moveInRent', () => {
     expect(r.amountCents).toBe((amount as number) * 100);
   });
 
+  it.each([
+    ['20 Oct', '2026-10-20', 16],
+    ['the day before billing', '2026-11-04', 1],
+    ['on the billing day: the same as always', '2026-10-05', 30],
+  ])('full month chosen: %s', (_, date, days) => {
+    expect(moveInRent(1_500_000, date, 5, true)).toMatchObject({
+      amountCents: 1_500_000,
+      days,
+      fullMonth: true,
+      periodEnd: '2026-11-04',
+      firstBillingDate: '2026-11-05',
+    });
+  });
+
   it('gives the period and the first billing date', () => {
     expect(moveInRent(1_500_000, '2026-10-20', 5)).toMatchObject({
       periodStart: '2026-10-20',

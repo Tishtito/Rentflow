@@ -1,5 +1,14 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react';
-import { formatAmount, formatDate, moveInRent, nextBillingDateAfter, toCents, type Unit } from '@rentflow/core';
+import {
+  daysBetween,
+  formatAmount,
+  formatDate,
+  moveInRent,
+  nextBillingDateAfter,
+  toCents,
+  type MoveInBilling,
+  type Unit,
+} from '@rentflow/core';
 import { Eyebrow } from '../primitives/Card';
 import { Button } from '../primitives/Button';
 import { SegmentedControl, TextField } from '../primitives/Form';
@@ -17,6 +26,8 @@ export interface MoveInInput {
     existing: boolean;
     /** Existing tenants: first Rentflow bill (default the next billing day). */
     first_bill_date: string;
+    /** New tenants: rent on the move-in bill, the remaining days or a full month. Null for existing tenants. */
+    move_in_billing: MoveInBilling | null;
   };
   opening_readings: Record<number, string>; // meter_id → reading
 }
@@ -24,7 +35,8 @@ export interface MoveInInput {
 /**
  * Creates tenant + lease + opening readings and emails the portal invitation, in one step
  * (POST /api/admin/units/{unit}/move-in). Rent is pre-filled from the unit's asking rent but saved on the lease.
- * Two modes: a new tenant moving in (move-in bill: deposit + rent to the next billing day), or a tenant
+ * Two modes: a new tenant moving in (move-in bill: deposit + rent for the
+ * days to the next billing day or a full month; the landlord must choose), or a tenant
  * already living here when the landlord joins Rentflow (no move-in bill; readings today; first bill on the
  * next billing day).
  * `errors` takes the API's field keys (tenant.phone, lease.start_date, opening_readings.{meterId}…).
@@ -64,11 +76,18 @@ export function MoveInPanel({
   const existing = lease.existing;
   const [readings, setReadings] = useState<Record<number, string>>({});
 
+  const [firstRent, setFirstRent] = useState<MoveInBilling | null>(null);
+
   // The move-in bill the backend will make (same rules: BillingCalendar / core billing.ts).
   const rentCents = toCents(lease.monthly_rent || '0');
   const depositCents = toCents(lease.deposit_amount || '0');
-  const moveIn =
-    !existing && /^\d{4}-\d{2}-\d{2}$/.test(lease.start_date) && rentCents > 0 ? moveInRent(rentCents, lease.start_date, billingDay) : null;
+  const hasDate = /^\d{4}-\d{2}-\d{2}$/.test(lease.start_date);
+  const prorated = !existing && hasDate && rentCents > 0 ? moveInRent(rentCents, lease.start_date, billingDay) : null;
+  // Moving in on the billing day is a full month either way: nothing to choose.
+  const onBillingDay = hasDate && Number(lease.start_date.slice(8, 10)) === billingDay;
+  const moveInBilling = existing ? null : onBillingDay ? 'full_month' : firstRent;
+  const moveIn = prorated && moveInBilling ? moveInRent(rentCents, lease.start_date, billingDay, moveInBilling === 'full_month') : null;
+  const daysToNextBill = moveIn ? daysBetween(moveIn.periodStart, moveIn.firstBillingDate) : 0;
 
   const t = (k: keyof typeof tenant) => ({
     value: tenant[k],
@@ -91,7 +110,7 @@ export function MoveInPanel({
         className="flex flex-col gap-[18px]"
         onSubmit={(e) => {
           e.preventDefault();
-          void onSubmit({ unit_id: unit.id, tenant, lease, opening_readings: readings });
+          void onSubmit({ unit_id: unit.id, tenant, lease: { ...lease, move_in_billing: moveInBilling }, opening_readings: readings });
         }}
       >
         {message}
@@ -149,6 +168,25 @@ export function MoveInPanel({
             {existing && <TextField label="First Rentflow bill on" type="date" min={today} required {...l('first_bill_date')} />}
           </div>
           <span className="text-xs text-muted">Rent pre-filled from the unit&apos;s asking rent.</span>
+          {!existing && !onBillingDay && (
+            <SegmentedControl<MoveInBilling>
+              legend="First rent"
+              name={`first-rent-${unit.id}`}
+              required
+              value={firstRent}
+              onChange={setFirstRent}
+              error={errors?.['lease.move_in_billing']}
+              hint={
+                prorated
+                  ? `${formatDate(prorated.periodStart)} – ${formatDate(prorated.periodEnd)}: remaining days KES ${formatAmount(prorated.amountCents / 100)} (${prorated.days} of 30 days), full month KES ${formatAmount(rentCents / 100)}.`
+                  : 'Charge the days up to the next billing day, or a full month.'
+              }
+              options={[
+                { value: 'prorated', label: 'Remaining days' },
+                { value: 'full_month', label: 'Full month' },
+              ]}
+            />
+          )}
           {moveIn && (
             <div className="rounded-md bg-canvas px-3.5 py-3 text-[13px]" aria-live="polite">
               <div className="mb-1.5 font-semibold">Move-in bill</div>
@@ -161,7 +199,7 @@ export function MoveInPanel({
                 )}
                 <dt className="text-subtle">
                   Rent {formatDate(moveIn.periodStart)} – {formatDate(moveIn.periodEnd)}
-                  {!moveIn.fullMonth && ` (${moveIn.days} of 30 days)`}
+                  {!moveIn.fullMonth ? ` (${moveIn.days} of 30 days)` : !onBillingDay && ' (full month)'}
                 </dt>
                 <dd className="m-0 text-right">{formatAmount(moveIn.amountCents / 100, { decimals: 2 })}</dd>
                 <dt className="border-t border-line pt-1 font-semibold">Due on move-in</dt>
@@ -170,6 +208,12 @@ export function MoveInPanel({
                 </dd>
               </dl>
               <div className="mt-1.5 text-xs text-muted">Monthly bills start on {formatDate(moveIn.firstBillingDate, { year: true })}.</div>
+              {moveIn.fullMonth && daysToNextBill <= 7 && (
+                <div className="mt-1 text-xs font-medium">
+                  The next full rent is billed on {formatDate(moveIn.firstBillingDate)}, {daysToNextBill}{' '}
+                  {daysToNextBill === 1 ? 'day' : 'days'} after move-in.
+                </div>
+              )}
             </div>
           )}
           {existing && /^\d{4}-\d{2}-\d{2}$/.test(lease.first_bill_date) && (

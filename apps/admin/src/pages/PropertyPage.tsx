@@ -294,6 +294,8 @@ export function PropertyPage() {
                     ...input.lease,
                     // Only existing tenants have a chosen first bill date.
                     first_bill_date: input.lease.existing ? input.lease.first_bill_date : undefined,
+                    // Existing tenants have no move-in bill.
+                    move_in_billing: input.lease.move_in_billing ?? undefined,
                   },
                   opening_readings: input.opening_readings,
                 },

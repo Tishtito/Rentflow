@@ -244,15 +244,23 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  required,
+  hint,
+  error,
 }: {
   legend: string;
   name: string;
   options: Array<{ value: T; label: string }>;
-  value: T;
+  /** null = nothing chosen yet. */
+  value: T | null;
   onChange: (value: T) => void;
+  required?: boolean;
+  hint?: ReactNode;
+  error?: string;
 }) {
+  const hintId = useId();
   return (
-    <fieldset className="m-0 flex flex-col gap-2 border-none p-0">
+    <fieldset className="m-0 flex flex-col gap-2 border-none p-0" aria-describedby={error || hint ? hintId : undefined}>
       <legend className="pb-1.5 text-[13px] font-medium">{legend}</legend>
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((o) => {
@@ -261,7 +269,7 @@ export function SegmentedControl<T extends string>({
             <label
               key={o.value}
               className={cn(
-                'flex min-h-touch cursor-pointer items-center justify-center rounded-md text-sm focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand',
+                'relative flex min-h-touch cursor-pointer items-center justify-center rounded-md text-sm focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand',
                 on ? 'border-2 border-brand bg-brand-soft font-semibold text-brand-ink' : 'border border-line-strong',
               )}
             >
@@ -270,6 +278,7 @@ export function SegmentedControl<T extends string>({
                 name={name}
                 value={o.value}
                 checked={on}
+                required={required}
                 onChange={() => onChange(o.value)}
                 className="sr-only"
               />
@@ -278,6 +287,11 @@ export function SegmentedControl<T extends string>({
           );
         })}
       </div>
+      {(error || hint) && (
+        <span id={hintId} className={cn('text-xs', error ? 'text-danger-strong' : 'text-muted')}>
+          {error ?? hint}
+        </span>
+      )}
     </fieldset>
   );
 }
