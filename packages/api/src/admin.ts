@@ -10,6 +10,7 @@ import type {
   Invoice,
   InvoiceListStatus,
   InvoiceSummary,
+  BalanceAdjustment,
   BalanceExcusal,
   LeaseCharge,
   LeaseRentChange,
@@ -567,6 +568,29 @@ export const useExcuseBalance = () =>
 export const useUndoBalanceExcusal = () =>
   useAdminWrite((api, { leaseId, id }: { leaseId: number; id: number }) =>
     api.delete(`/api/admin/leases/${leaseId}/balance-excusals/${id}`),
+  );
+
+/** Arrears added to or taken off the lease by hand, newest first. */
+export function useBalanceAdjustments(leaseId: number | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'leases', leaseId, 'balance-adjustments'],
+    queryFn: () => api.get<{ data: BalanceAdjustment[] }>(`/api/admin/leases/${leaseId}/balance-adjustments`).then((r) => r.data),
+    enabled: leaseId !== undefined,
+  });
+}
+
+/** Add arrears (positive amount) or take them off (negative, at most what's owed). */
+export const useAdjustBalance = () =>
+  useAdminWrite(
+    (api, { leaseId, amount, reason, bill_note }: { leaseId: number; amount: string; reason: string; bill_note?: string | null }) =>
+      api.post(`/api/admin/leases/${leaseId}/balance-adjustments`, { amount, reason, bill_note: bill_note || null }),
+  );
+
+/** Undo an arrears adjustment. */
+export const useUndoBalanceAdjustment = () =>
+  useAdminWrite((api, { leaseId, id }: { leaseId: number; id: number }) =>
+    api.delete(`/api/admin/leases/${leaseId}/balance-adjustments/${id}`),
   );
 
 export function useRentChanges(leaseId: number | undefined) {
