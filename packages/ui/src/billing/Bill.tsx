@@ -99,6 +99,12 @@ export function BillTotals({ invoice }: { invoice: Invoice }) {
           <dd className={cn('m-0 text-right', arrears > 0 ? 'text-warn-strong' : 'text-brand')}>
             {formatAmount(invoice.balance_brought_forward, { decimals: 2 })}
           </dd>
+          {arrears > 0 &&
+            (invoice.arrears_notes ?? []).map((n, i) => (
+              <dd key={i} className="col-span-2 m-0 -mt-1.5 pl-3 text-xs text-muted">
+                Includes {formatAmount(n.amount, { decimals: 2 })}: {n.note}
+              </dd>
+            ))}
         </>
       )}
       <dt className="border-t-2 border-ink pt-3 font-semibold">Total due</dt>

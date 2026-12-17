@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   downloadInvoicePdf,
+  useAdjustBalance,
   useApi,
+  useBalanceAdjustments,
   useBalanceExcusals,
   useCan,
   useChangeRent,
@@ -16,6 +18,7 @@ import {
   useSendTenantPasswordReset,
   useSetTenantPassword,
   useTenantDetail,
+  useUndoBalanceAdjustment,
   useUndoBalanceExcusal,
   useUpdateTenant,
 } from '@rentflow/api';
@@ -47,6 +50,7 @@ import {
   PageHeader,
   PaymentHistoryList,
   ReceiptIcon,
+  SegmentedControl,
   SidePanel,
   TextField,
   actionsColumn,
@@ -54,7 +58,7 @@ import {
 import { fieldErrors, formMessage } from '../errors';
 import { BillNowPanel } from '../panels/BillPanels';
 
-type Panel = 'edit' | 'end' | 'password' | 'rent' | 'bill' | 'excuse' | null;
+type Panel = 'edit' | 'end' | 'password' | 'rent' | 'bill' | 'excuse' | 'adjust' | null;
 
 /** One tenant: contact, home and balance, bills and payments; edit, resend invitation, password, change rent, move out. */
 export function TenantPage() {
@@ -82,6 +86,7 @@ export function TenantPage() {
   const balanceLease = lease ?? t.leases?.[0];
   const balance = lease?.balance ?? t.leases?.[0]?.balance ?? null;
   const canExcuse = can('balances.excuse');
+  const canAdjust = can('balances.adjust');
   const inviteError = formMessage(invite.error);
 
   return (
@@ -161,6 +166,9 @@ export function TenantPage() {
           {panel === 'excuse' && balanceLease && balance != null && (
             <ExcuseBalancePanel leaseId={balanceLease.id} balance={balance} onClose={() => setPanel(null)} />
           )}
+          {panel === 'adjust' && balanceLease && balance != null && (
+            <AdjustArrearsPanel leaseId={balanceLease.id} balance={balance} onClose={() => setPanel(null)} />
+          )}
           {panel === 'rent' && lease && (
             <ChangeRentPanel leaseId={lease.id} unit={lease.unit_number ?? ''} rent={lease.monthly_rent} onClose={() => setPanel(null)} />
           )}
@@ -178,11 +186,15 @@ export function TenantPage() {
                 {toCents(balance) < 0 ? `${formatKES(-toCents(balance) / 100)} credit` : formatKES(balance)}
               </span>
             )}
-            {canExcuse && balance != null && toCents(balance) > 0 && (
-              <Button className="self-start" onClick={() => setPanel('excuse')}>
-                Excuse balance…
-              </Button>
+            {((canExcuse && balance != null && toCents(balance) > 0) || (canAdjust && balanceLease && balance != null)) && (
+              <div className="flex flex-wrap gap-2">
+                {canAdjust && balanceLease && balance != null && <Button onClick={() => setPanel('adjust')}>Adjust arrears…</Button>}
+                {canExcuse && balance != null && toCents(balance) > 0 && (
+                  <Button onClick={() => setPanel('excuse')}>Excuse balance…</Button>
+                )}
+              </div>
             )}
+            {balanceLease && <ArrearsAdjustments leaseId={balanceLease.id} canUndo={canAdjust} />}
             {balanceLease && <ExcusedBalances leaseId={balanceLease.id} canUndo={canExcuse} />}
             {lease && (
               <dl className="num m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
@@ -488,6 +500,153 @@ function ExcuseBalancePanel({ leaseId, balance, onClose }: { leaseId: number; ba
         </Button>
       </form>
     </SidePanel>
+  );
+}
+
+/**
+ * Add arrears to or take them off the tenant's balance by hand, e.g. arrears forgotten or mistyped when an existing
+ * tenant was set up. Bills already sent don't change: an addition shows as arrears on the next bill.
+ */
+function AdjustArrearsPanel({ leaseId, balance, onClose }: { leaseId: number; balance: string; onClose: () => void }) {
+  const adjust = useAdjustBalance();
+  const [direction, setDirection] = useState<'add' | 'reduce'>('add');
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [billNote, setBillNote] = useState('');
+  const [sameAsReason, setSameAsReason] = useState(false);
+  const note = direction === 'add' ? (sameAsReason ? reason : billNote).trim() : '';
+  const errors = fieldErrors(adjust.error);
+  const message = formMessage(adjust.error, ['amount', 'reason', 'bill_note']);
+  const owed = toCents(balance);
+  const cents = toCents(amount.trim() || '0');
+  const valid = cents > 0 && (direction === 'add' || cents <= Math.max(0, owed));
+  const after = owed + (direction === 'add' ? cents : -cents);
+  const owesText = (c: number) => (c < 0 ? `${formatKES(-c / 100, { decimals: 2 })} credit` : formatKES(c / 100, { decimals: 2 }));
+
+  return (
+    <SidePanel title="Adjust arrears" subtitle={`Owes ${owesText(owed)}`} onClose={onClose} className="flex-none">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const signed = (direction === 'reduce' ? -cents : cents) / 100;
+          adjust.mutate({ leaseId, amount: signed.toFixed(2), reason, bill_note: note || null }, { onSuccess: onClose });
+        }}
+      >
+        {message && <Notice tone="danger">{message}</Notice>}
+        <SegmentedControl<'add' | 'reduce'>
+          legend="What do you want to do?"
+          name={`arrears-direction-${leaseId}`}
+          value={direction}
+          onChange={setDirection}
+          options={[
+            { value: 'add', label: 'Add arrears' },
+            { value: 'reduce', label: 'Take off arrears' },
+          ]}
+        />
+        <TextField
+          label={direction === 'add' ? 'Amount to add (KES)' : 'Amount to take off (KES)'}
+          inputMode="decimal"
+          numeric
+          required
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          error={errors.amount}
+          hint={direction === 'reduce' ? `At most ${owesText(Math.max(0, owed))}.` : undefined}
+        />
+        <TextField
+          label="Reason"
+          required
+          value={reason}
+          maxLength={500}
+          placeholder="e.g. Arrears from before Rentflow"
+          onChange={(e) => setReason(e.target.value)}
+          error={errors.reason}
+          hint="Private: only your team sees it."
+        />
+        {direction === 'add' && (
+          <>
+            <TextField
+              label="Note on the tenant's bill (optional)"
+              value={sameAsReason ? reason : billNote}
+              maxLength={200}
+              disabled={sameAsReason}
+              placeholder="e.g. Water arrears for Aug 2026"
+              onChange={(e) => setBillNote(e.target.value)}
+              error={errors.bill_note}
+              hint="Shown under the arrears on their next bill, so they know what it's for."
+            />
+            <CheckboxField label="Same as the reason" checked={sameAsReason} onChange={setSameAsReason} />
+          </>
+        )}
+        <span className="text-xs text-muted">
+          {valid && `They'll owe ${owesText(after)}. `}
+          Bills already sent don&apos;t change:{' '}
+          {direction === 'add' ? 'this shows as arrears on their next bill' : "what's left on them goes down"}. The tenant isn&apos;t
+          messaged. You can undo it.
+        </span>
+        <Button type="submit" variant="primary" size="lg" disabled={adjust.isPending || !valid || reason.trim() === ''}>
+          {adjust.isPending ? 'Saving…' : direction === 'add' ? 'Add arrears' : 'Take off arrears'}
+        </Button>
+      </form>
+    </SidePanel>
+  );
+}
+
+/** Arrears added or taken off by hand, newest first (hidden when there are none). */
+function ArrearsAdjustments({ leaseId, canUndo }: { leaseId: number; canUndo: boolean }) {
+  const adjustments = useBalanceAdjustments(leaseId);
+  const undo = useUndoBalanceAdjustment();
+  const rows = adjustments.data ?? [];
+  const error = fieldErrors(undo.error).adjustment ?? formMessage(undo.error, ['adjustment']);
+  if (rows.length === 0) return null;
+
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-muted">Arrears adjustments ({rows.length})</summary>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
+        {rows.map((x) => (
+          <li key={x.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex min-w-0 flex-col">
+              <span className={cn('num', x.undone_at && 'text-muted line-through')}>
+                {toCents(x.amount) < 0
+                  ? `− ${formatKES(-toCents(x.amount) / 100, { decimals: 2 })}`
+                  : `+ ${formatKES(x.amount, { decimals: 2 })}`}
+              </span>
+              <span className="text-xs text-muted">
+                {formatDate(x.created_at, { year: true })}
+                {x.created_by ? ` · ${x.created_by}` : ''} · {x.reason}
+              </span>
+              {x.bill_note && (
+                <span className="text-xs text-muted">
+                  On the bill: “{x.bill_note}”
+                  {x.billed_invoice ? (
+                    <>
+                      {' '}
+                      · <Link to={`/admin/bills/${x.billed_invoice.id}`}>{x.billed_invoice.invoice_number}</Link>
+                    </>
+                  ) : (
+                    ' · next bill'
+                  )}
+                </span>
+              )}
+              {x.undone_at && (
+                <span className="text-xs text-muted">
+                  Undone {formatDate(x.undone_at, { year: true })}
+                  {x.undone_by ? ` · ${x.undone_by}` : ''}
+                </span>
+              )}
+            </span>
+            {canUndo && !x.undone_at && (
+              <Button disabled={undo.isPending} onClick={() => undo.mutate({ leaseId, id: x.id })}>
+                Undo
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

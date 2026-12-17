@@ -212,6 +212,8 @@ export interface Invoice {
   due_date: ISODate;
   current_charges: Money;
   balance_brought_forward: Money;
+  /** Arrears added by hand that this bill is the first to carry, with the landlord's note (shown under the arrears). */
+  arrears_notes: Array<{ amount: Money; note: string }>;
   total_due: Money;
   amount_paid: Money;
   /** Admin only: how much of this bill was excused. */
@@ -386,6 +388,24 @@ export interface BalanceExcusal {
   created_at: ISODateTime;
   undone_by: string | null;
   /** Set = put back on the balance. */
+  undone_at: ISODateTime | null;
+}
+
+/** GET /api/admin/leases/{id}/balance-adjustments: arrears added (+) to or taken off (−) the balance by hand. */
+export interface BalanceAdjustment {
+  id: number;
+  /** Signed: positive = added to what they owe. */
+  amount: Money;
+  /** Private: the tenant never sees it. */
+  reason: string;
+  /** What the tenant sees on their bill (additions only), else null. */
+  bill_note: string | null;
+  /** The bill that showed the note; null = not on a bill yet. */
+  billed_invoice: { id: number; invoice_number: string } | null;
+  created_by: string | null;
+  created_at: ISODateTime;
+  undone_by: string | null;
+  /** Set = no longer counts. */
   undone_at: ISODateTime | null;
 }
 
@@ -600,6 +620,7 @@ export type PermissionName =
   | 'invoices.view'
   | 'invoices.manage'
   | 'balances.excuse'
+  | 'balances.adjust'
   | 'billing.view'
   | 'billing.run'
   | 'rates.view'
