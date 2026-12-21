@@ -11,11 +11,15 @@ import type {
   PlatformBillingRun,
   PlatformDelivery,
   PlatformOverview,
+  DefaultSmsAccount,
+  DefaultWhatsAppNumber,
+  PlatformSmsAccount,
   PlatformWhatsAppNumber,
   Role,
   SentResponse,
   WhatsAppPrice,
 } from '@rentflow/core';
+import type { SaveSmsBody, SaveWhatsAppBody } from './admin';
 import { query, type ApiClient } from './client';
 import { useApi } from './context';
 
@@ -189,7 +193,50 @@ export function usePlatformWhatsApp() {
   });
 }
 
-/** Messages sent and WhatsApp cost per landlord; month "2026-11". */
+/** Each landlord's Africa's Talking account (SMS). */
+export function usePlatformSms() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['platform', 'sms'],
+    queryFn: () => api.get<{ data: PlatformSmsAccount[] }>('/api/platform/sms-connections').then((r) => r.data),
+  });
+}
+
+/** Rentflow's default WhatsApp number (null when not set up). */
+export function useDefaultWhatsApp() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['platform', 'messaging-defaults', 'whatsapp'],
+    queryFn: () => api.get<{ data: DefaultWhatsAppNumber | null }>('/api/platform/messaging-defaults/whatsapp').then((r) => r.data),
+  });
+}
+
+/** Rentflow's default Africa's Talking account (null when not set up). */
+export function useDefaultSms() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['platform', 'messaging-defaults', 'sms'],
+    queryFn: () => api.get<{ data: DefaultSmsAccount | null }>('/api/platform/messaging-defaults/sms').then((r) => r.data),
+  });
+}
+
+/** Same fields as a landlord's own number; leave the token / secret out to keep the stored ones. */
+export const useSaveDefaultWhatsApp = () =>
+  usePlatformWrite((api, body: SaveWhatsAppBody) => api.put('/api/platform/messaging-defaults/whatsapp', body));
+
+export const useSaveDefaultSms = () => usePlatformWrite((api, body: SaveSmsBody) => api.put('/api/platform/messaging-defaults/sms', body));
+
+/** Turn Rentflow's default WhatsApp number / SMS account off (landlords without their own stop sending). */
+export const useTurnOffDefault = () =>
+  usePlatformWrite((api, channel: 'whatsapp' | 'sms') => api.delete(`/api/platform/messaging-defaults/${channel}`));
+
+/** Turn WhatsApp / SMS off (or back on) for one landlord; while off they can't turn it on themselves. */
+export const useSetAccountMessaging = () =>
+  usePlatformWrite((api, { accountId, channel, enabled }: { accountId: number; channel: 'whatsapp' | 'sms'; enabled: boolean }) =>
+    api.patch(`/api/platform/accounts/${accountId}/messaging`, { channel, enabled }),
+  );
+
+/** Messages sent, WhatsApp cost and SMS cost per landlord; month "2026-11". */
 export function useMessageUsage(month: string) {
   const api = useApi();
   return useQuery({

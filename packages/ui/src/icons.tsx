@@ -129,6 +129,14 @@ export const BellIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** A mobile phone (SMS). */
+export const PhoneIcon = (p: IconProps) => (
+  <Svg size={20} viewBox="0 0 20 20" {...p}>
+    <rect x="5.5" y="2" width="9" height="16" rx="2" {...s} />
+    <path d="M9 15h2" {...s} />
+  </Svg>
+);
+
 export const CameraIcon = (p: IconProps) => (
   <Svg size={20} viewBox="0 0 20 20" {...p}>
     <rect x="2" y="5" width="16" height="12" rx="2" {...s} />

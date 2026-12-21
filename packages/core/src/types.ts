@@ -458,7 +458,8 @@ export interface NotificationDelivery {
 
 /** Why a message failed: who refused it, their error code and their words. */
 export interface MessageFailure {
-  source: 'whatsapp' | 'email' | 'rentflow';
+  /** sms = Africa's Talking */
+  source: 'whatsapp' | 'email' | 'sms' | 'rentflow';
   code: string | null;
   message: string;
 }
@@ -494,7 +495,7 @@ export interface TenantMessage {
   invoice_id: number | null;
   failure: MessageFailure | null;
   /** Why it can't be resent and what to fix first. */
-  blocked: { reason: 'status' | 'void' | 'invitation' | 'whatsapp' | 'contact'; message: string } | null;
+  blocked: { reason: 'status' | 'void' | 'invitation' | 'whatsapp' | 'sms' | 'contact'; message: string } | null;
   attempts: number;
   created_at: ISODateTime;
   updated_at: ISODateTime;
@@ -627,6 +628,7 @@ export type PermissionName =
   | 'rates.manage'
   | 'settings.billing'
   | 'whatsapp.manage'
+  | 'sms.manage'
   | 'team.view'
   | 'team.manage'
   | 'roles.manage';
@@ -725,6 +727,8 @@ export interface PlatformAccountDetail {
     verified_name: string | null;
     verified_at: ISODateTime | null;
   } | null;
+  /** Per channel: what the landlord sends from, their own switch, and Rentflow's lock. */
+  messaging: { whatsapp: ChannelSetupStatus; sms: ChannelSetupStatus };
   activity: AuditEntry[];
 }
 
@@ -794,6 +798,21 @@ export interface PlatformWhatsAppNumber {
   failed_7d: number;
 }
 
+/** GET /api/platform/sms-connections (never the API key) */
+export interface PlatformSmsAccount {
+  account_id: number;
+  account_name: string;
+  status: SmsStatus;
+  username: string;
+  sender_id: string | null;
+  /** Africa's Talking balance at the last check, e.g. "KES 1234.5000". */
+  balance: string | null;
+  verified_at: ISODateTime | null;
+  updated_at: ISODateTime;
+  sent_7d: number;
+  failed_7d: number;
+}
+
 /** GET /api/platform/message-usage: one landlord's month. Costs are decimal strings. */
 export interface MessageUsageRow {
   account_id: number;
@@ -801,6 +820,18 @@ export interface MessageUsageRow {
   account_status: 'active' | 'suspended' | 'closed';
   email: number;
   whatsapp: number;
+  sms: number;
+  /** KES: what Africa's Talking charged for this landlord's SMS. */
+  sms_cost: string;
+  sms_connected: boolean;
+  /** Sent through Rentflow's default number / account (Rentflow pays). */
+  whatsapp_via_rentflow: number;
+  sms_via_rentflow: number;
+  /** KES Rentflow paid Africa's Talking for this landlord's SMS. */
+  sms_cost_via_rentflow: string;
+  /** What the landlord sends from now. */
+  whatsapp_using: SenderSource;
+  sms_using: SenderSource;
   /** USD: WhatsApp messages × the price list. */
   estimated_cost: string;
   whatsapp_connected: boolean;
@@ -810,7 +841,17 @@ export interface MessageUsageRow {
 
 export interface MessageUsage {
   month: string;
-  totals: { email: number; whatsapp: number; estimated_cost: string; reported_cost: string | null };
+  totals: {
+    email: number;
+    whatsapp: number;
+    sms: number;
+    sms_cost: string;
+    whatsapp_via_rentflow: number;
+    sms_via_rentflow: number;
+    sms_cost_via_rentflow: string;
+    estimated_cost: string;
+    reported_cost: string | null;
+  };
   accounts: MessageUsageRow[];
 }
 
@@ -926,6 +967,58 @@ export interface BillingRun {
 }
 
 export type WhatsAppStatus = 'active' | 'disabled';
+
+export type SmsStatus = 'active' | 'disabled';
+
+/**
+ * What a landlord's WhatsApp / SMS go out from: their own account, Rentflow's default, turned off by the landlord,
+ * turned off by Rentflow (super admin), or nothing set up (null).
+ */
+export type SenderSource = 'own' | 'default' | 'off' | 'blocked' | null;
+
+export interface ChannelSetupStatus {
+  using: SenderSource;
+  /** The landlord's own on/off switch. */
+  enabled: boolean;
+  /** Turned off by Rentflow: the landlord can't turn it back on. */
+  blocked: boolean;
+  /** Rentflow's default (when active): WhatsApp number or SMS sender. Never secrets. */
+  default: { display_phone_number?: string | null; verified_name?: string | null; sender_id?: string | null } | null;
+}
+
+/** GET /api/admin/whatsapp and /api/admin/sms: the landlord's own account (null if none) + the setup. */
+export interface ChannelSetup<T> extends ChannelSetupStatus {
+  data: T | null;
+}
+
+/** GET /api/platform/messaging-defaults/sms: Rentflow's default Africa's Talking account (never the key). */
+export interface DefaultSmsAccount {
+  status: SmsStatus;
+  username: string;
+  sender_id: string | null;
+  sandbox: boolean;
+  balance: string | null;
+  verified_at: ISODateTime | null;
+  delivery_report_url: string;
+}
+
+/** GET /api/platform/messaging-defaults/whatsapp: Rentflow's default number (never the token or secret). */
+export type DefaultWhatsAppNumber = Omit<WhatsAppConnection, 'status'> & { status: WhatsAppStatus };
+
+/** GET /api/admin/sms: the landlord's own Africa's Talking account (never the API key). */
+export interface SmsConnection {
+  status: SmsStatus;
+  username: string;
+  /** Null = Africa's Talking's default sender. */
+  sender_id: string | null;
+  /** True for the "sandbox" username (messages only reach AT's simulator). */
+  sandbox: boolean;
+  /** Balance at the last check, e.g. "KES 1234.5000". */
+  balance: string | null;
+  verified_at: ISODateTime | null;
+  /** Paste into Africa's Talking: SMS → SMS Callback URLs → Delivery Reports. */
+  delivery_report_url: string;
+}
 
 export interface WhatsAppConnection {
   status: WhatsAppStatus;

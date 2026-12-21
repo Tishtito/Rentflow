@@ -17,6 +17,7 @@ import { AuthPage } from './pages/AuthPage';
 import { AccountPage } from './pages/AccountPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { PaymentsPage } from './pages/PaymentsPage';
+import { SmsSettingsPage } from './pages/SmsSettingsPage';
 import { WhatsAppSettingsPage } from './pages/WhatsAppSettingsPage';
 import { RolesPage } from './pages/RolesPage';
 import { SubscriptionPage } from './pages/SubscriptionPage';
@@ -77,6 +78,7 @@ export const router = createBrowserRouter([
       { path: 'messages', element: <MessagesPage /> },
       { path: 'settings/billing', element: <BillingSettingsPage /> },
       { path: 'settings/whatsapp', element: <WhatsAppSettingsPage /> },
+      { path: 'settings/sms', element: <SmsSettingsPage /> },
       { path: 'settings/subscription', element: <SubscriptionPage /> },
       { path: 'team', element: <TeamPage /> },
       { path: 'team/roles', element: <RolesPage /> },

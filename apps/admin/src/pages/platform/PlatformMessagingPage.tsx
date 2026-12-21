@@ -4,11 +4,12 @@ import {
   ApiError,
   useDeliveryStats,
   usePlatformDeliveries,
+  usePlatformSms,
   usePlatformWhatsApp,
   useRetryDelivery,
   useRetryFailedDeliveries,
 } from '@rentflow/api';
-import { channelLabel, formatDateTime, type PlatformDelivery, type PlatformWhatsAppNumber } from '@rentflow/core';
+import { channelLabel, formatDateTime, type PlatformDelivery, type PlatformSmsAccount, type PlatformWhatsAppNumber } from '@rentflow/core';
 import {
   Button,
   Card,
@@ -30,23 +31,25 @@ import {
   WhatsAppStatusBadge,
   actionsColumn,
 } from '@rentflow/ui';
+import { DefaultSenders } from './DefaultSenders';
 import { MessageUsage } from './MessageUsage';
 
-type Tab = 'messages' | 'usage' | 'whatsapp';
+type Tab = 'messages' | 'usage' | 'defaults' | 'whatsapp' | 'sms';
 type Status = '' | 'failed' | 'sent' | 'delivered' | 'queued';
 type Channel = '' | 'email' | 'whatsapp' | 'sms';
 
-/** Bill emails and WhatsApp messages across every account: failures and resending, plus each landlord's WhatsApp number. */
+/** Bill emails, WhatsApp messages and SMS across every account: failures and resending, plus each landlord's WhatsApp number and SMS account. */
 export function PlatformMessagingPage() {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'whatsapp' ? 'whatsapp' : params.get('tab') === 'usage' ? 'usage' : 'messages';
+  const tabs: Tab[] = ['messages', 'usage', 'defaults', 'whatsapp', 'sms'];
+  const tab: Tab = tabs.find((t) => t === params.get('tab')) ?? 'messages';
   const stats = useDeliveryStats();
   const count = (status: string) => (stats.data?.last_24h ?? []).filter((s) => s.status === status).reduce((n, s) => n + s.count, 0);
 
   return (
     <>
-      <PageHeader title="Messaging & delivery" subtitle="Bills and invitations sent by email and WhatsApp, for every account" />
-      {tab !== 'usage' && (
+      <PageHeader title="Messaging & delivery" subtitle="Bills and invitations sent by email, WhatsApp and SMS, for every account" />
+      {(tab === 'messages' || tab === 'whatsapp' || tab === 'sms') && (
         <StatGrid label="Last 24 hours">
           <StatCard label="Sent · 24 h" value={count('sent') + count('delivered')} />
           <StatCard label="Delivered · 24 h" value={count('delivered')} footnote="WhatsApp confirms delivery" />
@@ -66,10 +69,22 @@ export function PlatformMessagingPage() {
         options={[
           { value: 'messages', label: 'Messages' },
           { value: 'usage', label: 'Usage & cost' },
+          { value: 'defaults', label: 'Default accounts' },
           { value: 'whatsapp', label: 'WhatsApp numbers' },
+          { value: 'sms', label: 'SMS accounts' },
         ]}
       />
-      {tab === 'messages' ? <Messages /> : tab === 'usage' ? <MessageUsage /> : <WhatsAppNumbers />}
+      {tab === 'messages' ? (
+        <Messages />
+      ) : tab === 'usage' ? (
+        <MessageUsage />
+      ) : tab === 'defaults' ? (
+        <DefaultSenders />
+      ) : tab === 'sms' ? (
+        <SmsAccounts />
+      ) : (
+        <WhatsAppNumbers />
+      )}
     </>
   );
 }
@@ -281,6 +296,54 @@ function WhatsAppNumbers() {
             { key: 'status', header: 'Status', cell: (n) => <WhatsAppStatusBadge status={n.status} /> },
             actionsColumn<PlatformWhatsAppNumber>((n) => [
               { label: `View ${n.account_name}`, icon: EyeIcon, to: `/platform/accounts/${n.account_id}` },
+            ]),
+          ]}
+        />
+      )}
+    </Card>
+  );
+}
+
+function SmsAccounts() {
+  const accounts = usePlatformSms();
+
+  return (
+    <Card padded={false} description="Each landlord sends SMS from their own Africa's Talking account. API keys are never shown.">
+      {accounts.isPending ? (
+        <LoadingState />
+      ) : accounts.isError ? (
+        <ErrorState className="m-4" message={accounts.error.message} onRetry={() => void accounts.refetch()} />
+      ) : (
+        <DataTable<PlatformSmsAccount>
+          caption="SMS accounts"
+          rows={accounts.data}
+          rowKey={(a) => a.account_id}
+          empty="No landlord has connected SMS yet."
+          columns={[
+            { key: 'account', header: 'Account', cell: (a) => <Link to={`/platform/accounts/${a.account_id}`}>{a.account_name}</Link> },
+            {
+              key: 'username',
+              header: "Africa's Talking",
+              cell: (a) => (
+                <>
+                  {a.username}
+                  <span className="block text-xs text-muted">{a.sender_id ? `Sender ${a.sender_id}` : 'Default sender'}</span>
+                </>
+              ),
+            },
+            { key: 'balance', header: 'Balance', align: 'right', cell: (a) => a.balance ?? '—' },
+            { key: 'sent', header: 'Sent · 7d', align: 'right', numeric: true, cell: (a) => a.sent_7d },
+            {
+              key: 'failed',
+              header: 'Failed · 7d',
+              align: 'right',
+              numeric: true,
+              cell: (a) => (a.failed_7d ? <span className="text-danger-strong">{a.failed_7d}</span> : 0),
+            },
+            { key: 'checked', header: 'Last checked', cell: (a) => (a.verified_at ? formatDateTime(a.verified_at) : '—') },
+            { key: 'status', header: 'Status', cell: (a) => <WhatsAppStatusBadge status={a.status} /> },
+            actionsColumn<PlatformSmsAccount>((a) => [
+              { label: `View ${a.account_name}`, icon: EyeIcon, to: `/platform/accounts/${a.account_id}` },
             ]),
           ]}
         />

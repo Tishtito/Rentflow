@@ -4,6 +4,7 @@ import { useMessageUsage, useSaveWhatsAppPrice, useWhatsAppPrices } from '@rentf
 import {
   formatDate,
   formatDateTime,
+  formatKES,
   formatUSD,
   nairobiToday,
   whatsAppCategoryLabel,
@@ -27,7 +28,7 @@ import {
 } from '@rentflow/ui';
 import { fieldErrors, formMessage } from '../../errors';
 
-/** Messages each landlord sent in a month, by channel, and what their WhatsApp cost. */
+/** Messages each landlord sent in a month, by channel, and what their WhatsApp and SMS cost. */
 export function MessageUsage() {
   const [month, setMonth] = useState(() => nairobiToday().slice(0, 7));
   const [prices, setPrices] = useState(false);
@@ -39,6 +40,13 @@ export function MessageUsage() {
       <StatGrid label="Messages this month">
         <StatCard label="Emails" value={totals?.email ?? '—'} />
         <StatCard label="WhatsApp messages" value={totals?.whatsapp ?? '—'} />
+        <StatCard label="SMS" value={totals?.sms ?? '—'} />
+        <StatCard label="SMS cost" value={totals ? formatKES(totals.sms_cost) : '—'} footnote="As charged by Africa's Talking" />
+        <StatCard
+          label="Paid by Rentflow"
+          value={totals ? `${totals.whatsapp_via_rentflow + totals.sms_via_rentflow}` : '—'}
+          footnote={totals ? `Messages via Rentflow's accounts · SMS ${formatKES(totals.sms_cost_via_rentflow)}` : undefined}
+        />
         <StatCard
           label="Estimated WhatsApp cost"
           value={totals ? formatUSD(totals.estimated_cost) : '—'}
@@ -53,8 +61,9 @@ export function MessageUsage() {
       <div className="flex flex-wrap items-start gap-5">
         <Card padded={false} className="min-w-0 flex-[3_1_560px]">
           <p className="m-0 max-w-[720px] px-4 pt-4 text-sm text-muted">
-            Bills, receipts, invitations and password resets sent to tenants. Landlords pay Meta for WhatsApp themselves. Meta&apos;s figure
-            also includes messages sent outside Rentflow.
+            Bills, receipts, invitations and password resets sent to tenants. Landlords on their own accounts pay Meta / Africa&apos;s
+            Talking themselves; Rentflow pays for messages sent “via Rentflow”. Meta&apos;s figure also includes messages sent outside
+            Rentflow.
           </p>
           <div className="flex flex-wrap items-end gap-4 px-4 pb-2 pt-3">
             <TextField
@@ -90,10 +99,40 @@ export function MessageUsage() {
                   ),
                 },
                 { key: 'email', header: 'Email', align: 'right', numeric: true, cell: (r) => r.email },
-                { key: 'whatsapp', header: 'WhatsApp', align: 'right', numeric: true, cell: (r) => r.whatsapp },
+                {
+                  key: 'whatsapp',
+                  header: 'WhatsApp',
+                  align: 'right',
+                  numeric: true,
+                  cell: (r) => <Count total={r.whatsapp} viaRentflow={r.whatsapp_via_rentflow} using={r.whatsapp_using} />,
+                },
+                {
+                  key: 'sms',
+                  header: 'SMS',
+                  align: 'right',
+                  numeric: true,
+                  cell: (r) => <Count total={r.sms} viaRentflow={r.sms_via_rentflow} using={r.sms_using} />,
+                },
+                {
+                  key: 'sms_cost',
+                  header: 'SMS cost',
+                  align: 'right',
+                  numeric: true,
+                  cell: (r) =>
+                    r.sms ? (
+                      <>
+                        {formatKES(r.sms_cost)}
+                        {r.sms_via_rentflow > 0 && (
+                          <span className="block text-xs text-muted">{formatKES(r.sms_cost_via_rentflow)} by Rentflow</span>
+                        )}
+                      </>
+                    ) : (
+                      '—'
+                    ),
+                },
                 {
                   key: 'estimated',
-                  header: 'Estimated cost',
+                  header: 'WhatsApp est. cost',
                   align: 'right',
                   numeric: true,
                   cell: (r) => (r.whatsapp ? formatUSD(r.estimated_cost) : '—'),
@@ -108,6 +147,19 @@ export function MessageUsage() {
         </Card>
         {prices && <PricesPanel onClose={() => setPrices(false)} />}
       </div>
+    </>
+  );
+}
+
+const usingLabel = { own: 'Own account', default: "Rentflow's", off: 'Turned off', blocked: 'Off (by Rentflow)' } as const;
+
+/** A month's count, how many went via Rentflow's accounts, and what the landlord sends from now. */
+function Count({ total, viaRentflow, using }: { total: number; viaRentflow: number; using: MessageUsageRow['sms_using'] }) {
+  return (
+    <>
+      {total}
+      {viaRentflow > 0 && <span className="block text-xs text-muted">{viaRentflow} via Rentflow</span>}
+      <span className="block text-xs text-muted">{using ? usingLabel[using] : 'Not set up'}</span>
     </>
   );
 }
