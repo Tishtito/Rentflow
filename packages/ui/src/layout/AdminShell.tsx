@@ -13,6 +13,7 @@ import {
   LogoMark,
   MenuIcon,
   PersonIcon,
+  PhoneIcon,
   ReceiptIcon,
   SlidersIcon,
   TeamIcon,
@@ -46,6 +47,7 @@ export const landlordNav: NavItem[] = [
     permissions: ['rates.view', 'billing.view', 'settings.billing'],
   },
   { to: '/admin/settings/whatsapp', label: 'WhatsApp', icon: BellIcon, permissions: ['whatsapp.manage'] },
+  { to: '/admin/settings/sms', label: 'SMS', icon: PhoneIcon, permissions: ['sms.manage'] },
   { to: '/admin/team', label: 'Team & roles', icon: TeamIcon, permissions: ['team.view'] },
   { to: '/admin/settings/subscription', label: 'Subscription', icon: ClockIcon, ownerOnly: true },
 ];

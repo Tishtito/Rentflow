@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, useAccountStatus, usePlatformAccount, useRunAccountBilling } from '@rentflow/api';
+import { ApiError, useAccountStatus, usePlatformAccount, useRunAccountBilling, useSetAccountMessaging } from '@rentflow/api';
 import { channelLabel, formatDate, formatDateTime, formatKES, type PlatformAccountDetail } from '@rentflow/core';
 import {
   AccountStatusBadge,
@@ -152,6 +152,8 @@ export function PlatformAccountPage() {
                 <span className="text-muted">Not connected (bills go by email)</span>
               )}
             </dd>
+            <MessagingRow account={a} channel="whatsapp" />
+            <MessagingRow account={a} channel="sms" />
             {a.deliveries_7d.map((d) => (
               <FragmentRow key={`${d.channel}-${d.status}`} label={`${channelLabel[d.channel]} · ${d.status}`} value={d.count} />
             ))}
@@ -265,5 +267,36 @@ function StatusPanel({ account, onClose }: { account: PlatformAccountDetail; onC
         )}
       </div>
     </SidePanel>
+  );
+}
+
+const usingText = {
+  own: 'their own account',
+  default: "Rentflow's default",
+  off: 'turned off by the landlord',
+  blocked: 'turned off by Rentflow',
+} as const;
+
+/** What the landlord sends from (own / Rentflow's / off) and the super admin's lock: off here = the landlord can't turn it back on. */
+function MessagingRow({ account: a, channel }: { account: PlatformAccountDetail; channel: 'whatsapp' | 'sms' }) {
+  const set = useSetAccountMessaging();
+  const m = a.messaging[channel];
+  const label = channel === 'sms' ? 'SMS' : 'WhatsApp';
+
+  return (
+    <>
+      <dt className="text-muted">{label} sends from</dt>
+      <dd className="m-0 flex flex-wrap items-center gap-2">
+        <span>{m.using ? usingText[m.using] : 'nothing set up'}</span>
+        <Button
+          size="md"
+          variant={m.blocked ? 'primary' : 'danger-outline'}
+          disabled={set.isPending}
+          onClick={() => set.mutate({ accountId: a.id, channel, enabled: m.blocked })}
+        >
+          {m.blocked ? `Turn ${label} back on` : `Turn ${label} off`}
+        </Button>
+      </dd>
+    </>
   );
 }

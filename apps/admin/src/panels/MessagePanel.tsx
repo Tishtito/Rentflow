@@ -6,7 +6,7 @@ import { Button, CopyIcon, DeliveryStatusBadge, ErrorState, LoadingState, Messag
 import { fieldErrors, formMessage } from '../errors';
 
 const META_ERRORS = 'https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes';
-const sourceLabel = { whatsapp: 'WhatsApp (Meta)', email: 'Email server', rentflow: 'Rentflow' } as const;
+const sourceLabel = { whatsapp: 'WhatsApp (Meta)', email: 'Email server', sms: "SMS (Africa's Talking)", rentflow: 'Rentflow' } as const;
 const detailLabel: Record<string, string> = {
   type: 'Type',
   title: 'Title',
@@ -104,11 +104,13 @@ function FixLink({ message: m }: { message: TenantMessage }) {
   const link =
     m.blocked?.reason === 'whatsapp'
       ? can('whatsapp.manage') && { to: '/admin/settings/whatsapp', label: 'WhatsApp settings' }
-      : m.tenant && can('tenants.manage')
-        ? m.blocked?.reason === 'invitation'
-          ? { to: `/admin/tenants/${m.tenant.id}`, label: 'Send a new invitation' }
-          : m.blocked?.reason !== 'void' && { to: `/admin/tenants/${m.tenant.id}?edit=1`, label: "Edit tenant's contact" }
-        : null;
+      : m.blocked?.reason === 'sms'
+        ? can('sms.manage') && { to: '/admin/settings/sms', label: 'SMS settings' }
+        : m.tenant && can('tenants.manage')
+          ? m.blocked?.reason === 'invitation'
+            ? { to: `/admin/tenants/${m.tenant.id}`, label: 'Send a new invitation' }
+            : m.blocked?.reason !== 'void' && { to: `/admin/tenants/${m.tenant.id}?edit=1`, label: "Edit tenant's contact" }
+          : null;
 
   return link ? (
     <Link to={link.to} className="inline-flex min-h-touch items-center text-sm font-semibold">

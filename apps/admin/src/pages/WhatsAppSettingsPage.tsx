@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ApiError, useCan, useDisconnectWhatsApp, useSaveWhatsApp, useWhatsAppConnection, type SaveWhatsAppBody } from '@rentflow/api';
 import { formatDateTime } from '@rentflow/core';
-import { Badge, Button, Card, ErrorState, LoadingState, Notice, PageHeader, TextField, WhatsAppStatusBadge } from '@rentflow/ui';
+import { Button, Card, ErrorState, LoadingState, Notice, PageHeader, TextField } from '@rentflow/ui';
+import { ChannelSetupCard, SenderBadge } from '../panels/ChannelSetupCard';
 
 const empty: Required<SaveWhatsAppBody> = {
   phone_number_id: '',
@@ -22,7 +23,8 @@ export function WhatsAppSettingsPage() {
   const disconnect = useDisconnectWhatsApp();
   const [form, setForm] = useState(empty);
 
-  const current = connection.data;
+  const setup = connection.data;
+  const current = setup?.data ?? null;
   useEffect(() => {
     if (current) {
       setForm((f) => ({
@@ -48,12 +50,18 @@ export function WhatsAppSettingsPage() {
     <>
       <PageHeader
         title="WhatsApp"
-        subtitle="Send bills, receipts and tenant invitations from your own WhatsApp Business number, using your Meta app."
-        badge={current ? <WhatsAppStatusBadge status={current.status} /> : <Badge>Not connected</Badge>}
+        subtitle="Bills, receipts and tenant invitations on WhatsApp: from Rentflow's number, or from your own WhatsApp Business number (your Meta app)."
+        badge={<SenderBadge using={setup?.using ?? null} />}
       />
 
+      {setup && <ChannelSetupCard channel="whatsapp" setup={setup} canEdit={canEdit} />}
+
       <div className="flex flex-wrap items-start gap-6">
-        <Card id="credentials" title={current ? 'Update connection' : 'Connect WhatsApp'} className="min-w-0 flex-[3_1_480px] gap-4">
+        <Card
+          id="credentials"
+          title={current ? 'Your own WhatsApp number' : 'Use your own WhatsApp number'}
+          className="min-w-0 flex-[3_1_480px] gap-4"
+        >
           <form
             className="flex flex-col gap-4"
             onSubmit={(e) => {
@@ -67,8 +75,24 @@ export function WhatsAppSettingsPage() {
             }}
           >
             <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-              <TextField label="Phone number ID" required inputMode="numeric" value={form.phone_number_id} onChange={set('phone_number_id')} error={error?.field('phone_number_id')} disabled={!canEdit} />
-              <TextField label="WhatsApp Business Account ID" required inputMode="numeric" value={form.business_account_id} onChange={set('business_account_id')} error={error?.field('business_account_id')} disabled={!canEdit} />
+              <TextField
+                label="Phone number ID"
+                required
+                inputMode="numeric"
+                value={form.phone_number_id}
+                onChange={set('phone_number_id')}
+                error={error?.field('phone_number_id')}
+                disabled={!canEdit}
+              />
+              <TextField
+                label="WhatsApp Business Account ID"
+                required
+                inputMode="numeric"
+                value={form.business_account_id}
+                onChange={set('business_account_id')}
+                error={error?.field('business_account_id')}
+                disabled={!canEdit}
+              />
             </div>
             <TextField
               label="Access token"
@@ -135,7 +159,7 @@ export function WhatsAppSettingsPage() {
                 </Button>
                 {active && (
                   <Button type="button" variant="danger-outline" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
-                    Disconnect
+                    {setup?.default ? "Switch back to Rentflow's number" : 'Disconnect'}
                   </Button>
                 )}
               </div>
@@ -144,9 +168,17 @@ export function WhatsAppSettingsPage() {
         </Card>
 
         {current && (
-          <Card id="meta" title="Paste into Meta" description="WhatsApp → Configuration → Webhook, field “messages”." className="min-w-0 flex-[1_1_320px] gap-3">
+          <Card
+            id="meta"
+            title="Paste into Meta"
+            description="WhatsApp → Configuration → Webhook, field “messages”."
+            className="min-w-0 flex-[1_1_320px] gap-3"
+          >
             <dl className="m-0 flex flex-col gap-3 text-sm">
-              <Detail label="Number">{current.display_phone_number ?? '—'}{current.verified_name && ` · ${current.verified_name}`}</Detail>
+              <Detail label="Number">
+                {current.display_phone_number ?? '—'}
+                {current.verified_name && ` · ${current.verified_name}`}
+              </Detail>
               <Detail label="Callback URL" copy={current.webhook_url} />
               <Detail label="Verify token" copy={current.webhook_verify_token} />
               {current.verified_at && <Detail label="Checked">{formatDateTime(current.verified_at)}</Detail>}

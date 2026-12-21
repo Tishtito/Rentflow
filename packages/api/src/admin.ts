@@ -28,6 +28,8 @@ import type {
   PaymentMethod,
   Property,
   Unit,
+  ChannelSetup,
+  SmsConnection,
   WhatsAppConnection,
   Wrapped,
   RebillResponse,
@@ -46,6 +48,7 @@ export const adminKeys = {
   invoice: (id: number) => ['admin', 'invoices', id] as const,
   billingRuns: ['admin', 'billing-runs'] as const,
   whatsapp: ['admin', 'whatsapp'] as const,
+  sms: ['admin', 'sms'] as const,
 };
 
 /** Returns null on 404 (e.g. WhatsApp not connected) instead of failing. */
@@ -209,9 +212,9 @@ export function useInvoices(filters: InvoiceFilters = {}) {
   });
 }
 
-/** Send a bill again (email / WhatsApp; default the tenant's usual channels). */
+/** Send a bill again (email / WhatsApp / SMS; default the tenant's usual channels). */
 export const useResendInvoice = () =>
-  useAdminWrite((api, { id, channels }: { id: number; channels?: Array<'email' | 'whatsapp'> }) =>
+  useAdminWrite((api, { id, channels }: { id: number; channels?: Array<'email' | 'whatsapp' | 'sms'> }) =>
     api.post<SentResponse>(`/api/admin/invoices/${id}/resend`, channels ? { channels } : {}),
   );
 
@@ -288,12 +291,12 @@ export function useStartBillingRun() {
 
 /* ---------- WhatsApp ---------- */
 
-/** The landlord's WhatsApp connection, or null when not connected (404). */
+/** The landlord's WhatsApp setup: their own number (`data`, null if none), what tenants get WhatsApp from, on/off. */
 export function useWhatsAppConnection() {
   const api = useApi();
   return useQuery({
     queryKey: adminKeys.whatsapp,
-    queryFn: async () => (await orNull(api.get<Wrapped<WhatsAppConnection>>('/api/admin/whatsapp'), 404))?.data ?? null,
+    queryFn: () => api.get<ChannelSetup<WhatsAppConnection>>('/api/admin/whatsapp'),
   });
 }
 
@@ -326,6 +329,55 @@ export function useDisconnectWhatsApp() {
   return useMutation({
     mutationFn: () => api.delete<{ message: string }>('/api/admin/whatsapp'),
     onSuccess: () => void qc.invalidateQueries({ queryKey: adminKeys.whatsapp }),
+  });
+}
+
+/* ---------- SMS (Africa's Talking) ---------- */
+
+/** The landlord's SMS setup: their own Africa's Talking account (`data`, null if none), what tenants get SMS from, on/off. */
+export function useSmsConnection() {
+  const api = useApi();
+  return useQuery({
+    queryKey: adminKeys.sms,
+    queryFn: () => api.get<ChannelSetup<SmsConnection>>('/api/admin/sms'),
+  });
+}
+
+export interface SaveSmsBody {
+  /** The Africa's Talking app username ("sandbox" to test). */
+  username: string;
+  /** Leave out when updating to keep the stored one. */
+  api_key?: string;
+  /** Approved sender ID; empty = Africa's Talking's default. */
+  sender_id?: string | null;
+}
+
+export function useSaveSms() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SaveSmsBody) => api.put<{ message: string }>('/api/admin/sms', body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: adminKeys.sms }),
+  });
+}
+
+export function useDisconnectSms() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.delete<{ message: string }>('/api/admin/sms'),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: adminKeys.sms }),
+  });
+}
+
+/** Turn WhatsApp / SMS on or off for the landlord's account (422 when Rentflow has turned it off). */
+export function useToggleChannel() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ channel, enabled }: { channel: 'whatsapp' | 'sms'; enabled: boolean }) =>
+      api.patch<{ message: string }>(`/api/admin/${channel}/status`, { enabled }),
+    onSuccess: (_, { channel }) => void qc.invalidateQueries({ queryKey: adminKeys[channel] }),
   });
 }
 

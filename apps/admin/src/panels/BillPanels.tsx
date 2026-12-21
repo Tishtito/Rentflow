@@ -6,7 +6,7 @@ import { fieldErrors, formMessage } from '../errors';
 
 type Bill = Pick<Invoice, 'id' | 'invoice_number' | 'period_start' | 'period_end' | 'total_due'> & { tenant?: Invoice['tenant'] };
 
-/** Send a bill again by email and/or WhatsApp, to the tenant's current contact details. */
+/** Send a bill again by email, WhatsApp and/or SMS, to the tenant's current contact details. */
 export function ResendBillPanel({ bill, onClose, onSent }: { bill: Bill; onClose: () => void; onSent?: (sent: SentResponse) => void }) {
   const resend = useResendInvoice();
   const [channels, setChannels] = useState<Channel[]>(bill.tenant?.email ? ['email'] : ['whatsapp']);
@@ -19,20 +19,22 @@ export function ResendBillPanel({ bill, onClose, onSent }: { bill: Bill; onClose
         onSubmit={(e) => {
           e.preventDefault();
           resend.mutate(
-            { id: bill.id, channels: channels as Array<'email' | 'whatsapp'> },
+            { id: bill.id, channels: channels as Array<'email' | 'whatsapp' | 'sms'> },
             { onSuccess: (sent) => (onSent ? onSent(sent) : onClose()) },
           );
         }}
       >
         {message && <Notice tone="danger">{message}</Notice>}
-        <ChannelPicker legend="Send by" channels={['email', 'whatsapp']} value={channels} onChange={setChannels} />
+        <ChannelPicker legend="Send by" channels={['email', 'whatsapp', 'sms']} value={channels} onChange={setChannels} />
         <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-muted">Email</dt>
           <dd className="m-0">{bill.tenant?.email ?? <span className="text-muted">none on file</span>}</dd>
-          <dt className="text-muted">WhatsApp</dt>
+          <dt className="text-muted">WhatsApp / SMS</dt>
           <dd className="m-0">{bill.tenant?.phone ?? <span className="text-muted">none on file</span>}</dd>
         </dl>
-        <p className="m-0 text-xs text-muted">The tenant gets the same bill and PDF again. Each send shows under Messages on the bill.</p>
+        <p className="m-0 text-xs text-muted">
+          The tenant gets the same bill again (by SMS: the total, due date and a link). Each send shows under Messages on the bill.
+        </p>
         <Button type="submit" variant="primary" size="lg" disabled={resend.isPending || channels.length === 0}>
           {resend.isPending ? 'Sending…' : 'Send bill'}
         </Button>
